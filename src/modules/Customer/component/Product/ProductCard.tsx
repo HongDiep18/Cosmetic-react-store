@@ -1,0 +1,60 @@
+import { Link } from 'react-router-dom';
+import type { Product } from '~/types/product';
+
+interface ProductCardProps {
+  product: Product;
+}
+
+export function ProductCard({ product }: ProductCardProps) {
+  const discountPercent = product.OriginalPrice
+    ? Math.round(((product.OriginalPrice - product.Price) / product.OriginalPrice) * 100)
+    : 0;
+
+  return (
+    <div className='group overflow-hidden transition-all hover:shadow-lg border rounded-lg bg-white'>
+      <Link to={`/products/${product.ProductID}`}>
+        <div className='relative aspect-square overflow-hidden bg-gray-100'>
+          <img
+            src={product.Image || ''}
+            alt={product.ProductName}
+            className='w-full h-full object-cover transition-transform group-hover:scale-105'
+            loading='lazy'
+          />
+          {product.IsNew && (
+            <span className='absolute top-2 left-2 bg-pink-600 text-white text-xs px-2 py-0.5 rounded'>
+              Mới
+            </span>
+          )}
+          {discountPercent > 0 && (
+            <span className='absolute top-2 right-2 bg-red-600 text-white text-xs px-2 py-0.5 rounded'>
+              -{discountPercent}%
+            </span>
+          )}
+        </div>
+      </Link>
+
+      <div className='p-4'>
+        <Link to={`/products/${product.ProductID}`}>
+          <h3 className='font-semibold text-base line-clamp-2 mb-2 hover:text-pink-700 transition-colors'>
+            {product.ProductName}
+          </h3>
+        </Link>
+
+        <div className='flex items-baseline gap-2'>
+          <span className='text-lg font-bold'>{product.Price.toLocaleString('vi-VN')}₫</span>
+          {product.OriginalPrice && (
+            <span className='text-sm text-gray-500 line-through'>
+              {product.OriginalPrice.toLocaleString('vi-VN')}₫
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className='p-4 pt-0'>
+        <button className='w-full px-3 py-2 text-sm rounded-md bg-gray-900 text-white hover:bg-gray-800'>
+          Thêm vào giỏ
+        </button>
+      </div>
+    </div>
+  );
+}
