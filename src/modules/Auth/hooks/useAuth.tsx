@@ -1,8 +1,4 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
-<<<<<<< HEAD
-
-=======
->>>>>>> 782c123db5bae5f89b739cf555c4b8fe561cb9c5
 import {
   apiLogin,
   apiRegister,
@@ -31,7 +27,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('access_token'));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-<<<<<<< HEAD
   // initial load refresh will be placed after refreshUser is declared
 
   // function extractErrorMessage(e: any): string {
@@ -91,29 +86,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // 🔻 Cuối cùng, fallback chi tiết hơn
     return `Lỗi không rõ: ${JSON.stringify(data)}`;
-=======
-
-  // initial load refresh will be placed after refreshUser is declared
-
-  function extractErrorMessage(e: any): string {
-    const data = e?.response?.data;
-    // FastAPI typical shapes: { detail: string } or { detail: [{ msg, loc, type, ctx? }, ...] }
-    const detail = data?.detail ?? data;
-    if (Array.isArray(detail)) {
-      const msgs = detail
-        .map((item: any) => (typeof item?.msg === 'string' ? item.msg : undefined))
-        .filter(Boolean);
-      if (msgs.length > 0) return msgs.join(', ');
-      try {
-        return JSON.stringify(detail);
-      } catch {
-        return 'Có lỗi xảy ra';
-      }
-    }
-    if (typeof detail === 'string') return detail;
-    if (typeof data === 'string') return data;
-    return 'Có lỗi xảy ra';
->>>>>>> 782c123db5bae5f89b739cf555c4b8fe561cb9c5
   }
 
   const refreshUser = useCallback(async () => {
@@ -127,7 +99,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-<<<<<<< HEAD
   // const login = useCallback(
   //   async (payload: LoginRequest) => {
   //     setLoading(true);
@@ -147,13 +118,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   //   [refreshUser],
   // );
 
-=======
->>>>>>> 782c123db5bae5f89b739cf555c4b8fe561cb9c5
   const login = useCallback(
     async (payload: LoginRequest) => {
       setLoading(true);
       setError(null);
-<<<<<<< HEAD
 
       console.log('==> [LOGIN] Payload gửi đi:', payload);
 
@@ -184,18 +152,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } finally {
         setLoading(false);
         console.log('==> [LOGIN] 🔁 Kết thúc quá trình đăng nhập (loading = false)');
-=======
-      try {
-        const res = await apiLogin(payload);
-        const accessToken = res.AccessToken;
-        localStorage.setItem('access_token', accessToken);
-        setToken(accessToken);
-        await refreshUser();
-      } catch (e: any) {
-        setError(extractErrorMessage(e) || 'Đăng nhập thất bại');
-      } finally {
-        setLoading(false);
->>>>>>> 782c123db5bae5f89b739cf555c4b8fe561cb9c5
       }
     },
     [refreshUser],
@@ -205,7 +161,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (payload: RegisterRequest) => {
       setLoading(true);
       setError(null);
-<<<<<<< HEAD
       console.log('==> Register payload:', payload); // ✅ log dữ liệu gửi đi
 
       try {
@@ -222,13 +177,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const msg = extractErrorMessage(e) || 'Đăng ký thất bại';
         console.log('==> Extracted error message:', msg); // ✅ log message cuối cùng hiển thị
         setError(msg);
-=======
-      try {
-        await apiRegister(payload);
-        await login({ email: payload.email, password: payload.password });
-      } catch (e: any) {
-        setError(extractErrorMessage(e) || 'Đăng ký thất bại');
->>>>>>> 782c123db5bae5f89b739cf555c4b8fe561cb9c5
       } finally {
         setLoading(false);
       }
