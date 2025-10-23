@@ -20,7 +20,7 @@ export function Footer() {
               <a
                 href='https://facebook.com'
                 target='_blank'
-                rel='noreferrer'
+                rel='noopener noreferrer'
                 className='hover:text-pink-700 transition-colors'
                 aria-label='Facebook'
               >
@@ -29,7 +29,7 @@ export function Footer() {
               <a
                 href='https://instagram.com'
                 target='_blank'
-                rel='noreferrer'
+                rel='noopener noreferrer'
                 className='hover:text-pink-700 transition-colors'
                 aria-label='Instagram'
               >
@@ -38,7 +38,7 @@ export function Footer() {
               <a
                 href='https://x.com'
                 target='_blank'
-                rel='noreferrer'
+                rel='noopener noreferrer'
                 className='hover:text-pink-700 transition-colors'
                 aria-label='Twitter'
               >

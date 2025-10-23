@@ -125,6 +125,7 @@ export default function ProductsPage() {
               </span>
 
               <select
+                aria-label='...'
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
                 className='border rounded-md h-9 px-3 bg-white'

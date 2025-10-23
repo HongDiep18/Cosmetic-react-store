@@ -85,9 +85,9 @@ export function Header() {
                     <span aria-hidden>👤</span>
                   </summary>
                   <div className='absolute right-0 mt-2 w-44 rounded-md border bg-white shadow p-1'>
-                    {user?.full_name && (
+                    {user?.FullName && (
                       <div className='px-3 py-2 text-sm text-gray-600'>
-                        Xin chào, {user.full_name}
+                        Xin chào, {user.FullName}
                       </div>
                     )}
                     <Link to='/profile' className='block px-3 py-2 rounded hover:bg-gray-100'>

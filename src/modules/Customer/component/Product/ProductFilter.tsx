@@ -99,6 +99,7 @@ export function ProductFilters({ onFilterChange }: ProductFiltersProps) {
         <div className='space-y-4'>
           <input
             type='range'
+            aria-label='...'
             min={0}
             max={3000000}
             step={100000}
@@ -108,6 +109,7 @@ export function ProductFilters({ onFilterChange }: ProductFiltersProps) {
           />
           <input
             type='range'
+            aria-label='...'
             min={0}
             max={3000000}
             step={100000}

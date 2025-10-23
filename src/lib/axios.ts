@@ -1,10 +1,12 @@
 // src/lib/axios.ts
 import axios from 'axios';
 
+console.log('🔍 VITE_API_BASE_URL:', (import.meta as any).env?.VITE_API_BASE_URL);
+
 const resolvedBaseURL =
   (import.meta as any).env?.VITE_API_BASE_URL ||
-  (typeof window !== 'undefined' ? window.location.origin : undefined) ||
-  'http://localhost:8000';
+  // (typeof window !== 'undefined' ? window.location.origin : undefined) ||
+  'http://localhost:8000/api./v1';
 
 const apiClient = axios.create({
   baseURL: resolvedBaseURL,
