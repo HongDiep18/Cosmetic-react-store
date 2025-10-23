@@ -1,8 +1,8 @@
 import { useState, useMemo, useEffect } from 'react';
 import { ProductCard } from './ProductCard';
 import { ProductFilters, type FilterState } from './ProductFilter';
-import { mockProducts } from '~/data/mockData';
 import { useSearchParams } from 'react-router-dom';
+import { Product } from '~/types/product';
 
 export default function ProductsPage() {
   const [filters, setFilters] = useState<FilterState>({
@@ -11,19 +11,43 @@ export default function ProductsPage() {
     priceRange: [0, 3000000],
   });
   const [sortBy, setSortBy] = useState<string>('default');
+
+  // Load products from MongoDB.
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 12;
+  const itemsPerPage = 5;
 
   const [searchParams] = useSearchParams();
   const searchTerm = (searchParams.get('q') || '').trim().toLowerCase();
 
+  // Reset Page
   useEffect(() => {
     setCurrentPage(1);
   }, [searchTerm, filters, sortBy]);
 
+  // Fetch data from database
+  useEffect(() => {
+    const fetchProduct = async () => {
+      try {
+        setLoading(true);
+        const res = await fetch('http://localhost:8080/api/v1/products/');
+        if (!res.ok) {
+          throw new Error(`Http error! Status: ${res.status}`);
+        }
+        const data = await res.json();
+        setProducts(data);
+      } catch (err) {
+        console.log('Lỗi khi tải sản phẩm', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchProduct();
+  }, []);
   // Filter products
   const filteredProducts = useMemo(() => {
-    return mockProducts.filter((product) => {
+    return products.filter((product) => {
       const categoryMatch =
         filters.categories.length === 0 || filters.categories.includes(product.CategoryName);
       const brandMatch = filters.brands.length === 0 || filters.brands.includes(product.Brand);
@@ -37,22 +61,22 @@ export default function ProductsPage() {
 
       return categoryMatch && brandMatch && priceMatch && searchMatch;
     });
-  }, [filters, searchTerm]);
+  }, [filters, searchTerm, products]);
 
   // Sort products
   const sortedProducts = useMemo(() => {
-    const products = [...filteredProducts];
+    const productsCopy = [...filteredProducts];
     switch (sortBy) {
       case 'price-asc':
-        return products.sort((a, b) => a.Price - b.Price);
+        return productsCopy.sort((a, b) => a.Price - b.Price);
       case 'price-desc':
-        return products.sort((a, b) => b.Price - a.Price);
+        return productsCopy.sort((a, b) => b.Price - a.Price);
       case 'newest':
-        return products.sort((a, b) => (b.IsNew ? 1 : 0) - (a.IsNew ? 1 : 0));
+        return productsCopy.sort((a, b) => (b.IsNew ? 1 : 0) - (a.IsNew ? 1 : 0));
       case 'rating':
-        return products.sort((a, b) => b.Rating - a.Rating);
+        return productsCopy.sort((a, b) => b.Rating - a.Rating);
       default:
-        return products;
+        return productsCopy;
     }
   }, [filteredProducts, sortBy]);
 
@@ -62,6 +86,15 @@ export default function ProductsPage() {
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage,
   );
+
+  // Hiển thị loading
+  if (loading) {
+    return (
+      <div className='flex items-center justify-center h-screen'>
+        <p className='text-gray-600 text-lg'>Đang tải sản phẩm...</p>
+      </div>
+    );
+  }
 
   return (
     <div className='min-h-screen py-8'>
