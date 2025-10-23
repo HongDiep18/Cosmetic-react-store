@@ -20,7 +20,11 @@ export function Footer() {
               <a
                 href='https://facebook.com'
                 target='_blank'
+<<<<<<< HEAD
                 rel='noopener noreferrer'
+=======
+                rel='noreferrer'
+>>>>>>> 782c123db5bae5f89b739cf555c4b8fe561cb9c5
                 className='hover:text-pink-700 transition-colors'
                 aria-label='Facebook'
               >
@@ -29,7 +33,11 @@ export function Footer() {
               <a
                 href='https://instagram.com'
                 target='_blank'
+<<<<<<< HEAD
                 rel='noopener noreferrer'
+=======
+                rel='noreferrer'
+>>>>>>> 782c123db5bae5f89b739cf555c4b8fe561cb9c5
                 className='hover:text-pink-700 transition-colors'
                 aria-label='Instagram'
               >
@@ -38,7 +46,11 @@ export function Footer() {
               <a
                 href='https://x.com'
                 target='_blank'
+<<<<<<< HEAD
                 rel='noopener noreferrer'
+=======
+                rel='noreferrer'
+>>>>>>> 782c123db5bae5f89b739cf555c4b8fe561cb9c5
                 className='hover:text-pink-700 transition-colors'
                 aria-label='Twitter'
               >

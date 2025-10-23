@@ -1,8 +1,13 @@
 import { useState, useMemo, useEffect } from 'react';
 import { ProductCard } from './ProductCard';
 import { ProductFilters, type FilterState } from './ProductFilter';
+<<<<<<< HEAD
 import { mockProducts } from '~/data/mockData';
 import { useSearchParams } from 'react-router-dom';
+=======
+import { useSearchParams } from 'react-router-dom';
+import { Product } from '~/types/product';
+>>>>>>> 782c123db5bae5f89b739cf555c4b8fe561cb9c5
 
 export default function ProductsPage() {
   const [filters, setFilters] = useState<FilterState>({
@@ -11,19 +16,57 @@ export default function ProductsPage() {
     priceRange: [0, 3000000],
   });
   const [sortBy, setSortBy] = useState<string>('default');
+<<<<<<< HEAD
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 12;
+=======
+
+  // Load products from MongoDB.
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5;
+>>>>>>> 782c123db5bae5f89b739cf555c4b8fe561cb9c5
 
   const [searchParams] = useSearchParams();
   const searchTerm = (searchParams.get('q') || '').trim().toLowerCase();
 
+<<<<<<< HEAD
+=======
+  // Reset Page
+>>>>>>> 782c123db5bae5f89b739cf555c4b8fe561cb9c5
   useEffect(() => {
     setCurrentPage(1);
   }, [searchTerm, filters, sortBy]);
 
+<<<<<<< HEAD
   // Filter products
   const filteredProducts = useMemo(() => {
     return mockProducts.filter((product) => {
+=======
+  // Fetch data from database
+  useEffect(() => {
+    const fetchProduct = async () => {
+      try {
+        setLoading(true);
+        const res = await fetch('http://localhost:8080/api/v1/products/');
+        if (!res.ok) {
+          throw new Error(`Http error! Status: ${res.status}`);
+        }
+        const data = await res.json();
+        setProducts(data);
+      } catch (err) {
+        console.log('Lỗi khi tải sản phẩm', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchProduct();
+  }, []);
+  // Filter products
+  const filteredProducts = useMemo(() => {
+    return products.filter((product) => {
+>>>>>>> 782c123db5bae5f89b739cf555c4b8fe561cb9c5
       const categoryMatch =
         filters.categories.length === 0 || filters.categories.includes(product.CategoryName);
       const brandMatch = filters.brands.length === 0 || filters.brands.includes(product.Brand);
@@ -37,6 +80,7 @@ export default function ProductsPage() {
 
       return categoryMatch && brandMatch && priceMatch && searchMatch;
     });
+<<<<<<< HEAD
   }, [filters, searchTerm]);
 
   // Sort products
@@ -53,6 +97,24 @@ export default function ProductsPage() {
         return products.sort((a, b) => b.Rating - a.Rating);
       default:
         return products;
+=======
+  }, [filters, searchTerm, products]);
+
+  // Sort products
+  const sortedProducts = useMemo(() => {
+    const productsCopy = [...filteredProducts];
+    switch (sortBy) {
+      case 'price-asc':
+        return productsCopy.sort((a, b) => a.Price - b.Price);
+      case 'price-desc':
+        return productsCopy.sort((a, b) => b.Price - a.Price);
+      case 'newest':
+        return productsCopy.sort((a, b) => (b.IsNew ? 1 : 0) - (a.IsNew ? 1 : 0));
+      case 'rating':
+        return productsCopy.sort((a, b) => b.Rating - a.Rating);
+      default:
+        return productsCopy;
+>>>>>>> 782c123db5bae5f89b739cf555c4b8fe561cb9c5
     }
   }, [filteredProducts, sortBy]);
 
@@ -63,6 +125,18 @@ export default function ProductsPage() {
     currentPage * itemsPerPage,
   );
 
+<<<<<<< HEAD
+=======
+  // Hiển thị loading
+  if (loading) {
+    return (
+      <div className='flex items-center justify-center h-screen'>
+        <p className='text-gray-600 text-lg'>Đang tải sản phẩm...</p>
+      </div>
+    );
+  }
+
+>>>>>>> 782c123db5bae5f89b739cf555c4b8fe561cb9c5
   return (
     <div className='min-h-screen py-8'>
       <div className='container mx-auto px-4'>

@@ -1,5 +1,6 @@
 import apiClient from '~/lib/axios';
 
+<<<<<<< HEAD
 export type LoginRequest = { Email: string; Password: string };
 
 export type RegisterRequest = {
@@ -8,6 +9,15 @@ export type RegisterRequest = {
   FullName: string;
   Phone: string;
   Address: string;
+=======
+export type LoginRequest = { email: string; password: string };
+export type RegisterRequest = {
+  email: string;
+  password: string;
+  fullName: string;
+  phone: string;
+  address: string;
+>>>>>>> 782c123db5bae5f89b739cf555c4b8fe561cb9c5
   RoleID?: string; // Optional, backend should assign default customer role
 };
 
