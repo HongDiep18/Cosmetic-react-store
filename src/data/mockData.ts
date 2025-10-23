@@ -1,6 +1,8 @@
 import type { Product, Review, Order } from '../types/product';
 import mensPlainTshirt from '../assets/imgs/srm-cerave.jpg';
 
+//------------User--------
+//mock data products
 export const mockProducts: Product[] = [
   {
     ProductID: '1',
@@ -194,6 +196,7 @@ export const mockProducts: Product[] = [
   },
 ];
 
+//mock data reviews
 export const mockReviews: Review[] = [
   {
     ReviewID: 'r1',
@@ -243,6 +246,7 @@ export const mockReviews: Review[] = [
   },
 ];
 
+//mock data orders
 export const mockOrders: Order[] = [
   {
     OrderID: 'ORD001',
@@ -297,5 +301,349 @@ export const mockOrders: Order[] = [
     Status: 'processing',
     DeliveryStatus: 'preparing',
     CreatedAt: '2024-01-25T09:00:00Z',
+  },
+];
+
+//--------Admin----------------------
+// mock data admin orders
+export const adminOrders = [
+  {
+    id: '#ORD001',
+    customer: 'Nguyễn Thị A',
+    date: '2024-01-15',
+    amount: '₫2,500,000',
+    orderStatus: 'Đã giao',
+    paymentStatus: 'Đã thanh toán',
+    items: 3,
+  },
+  {
+    id: '#ORD002',
+    customer: 'Trần Văn B',
+    date: '2024-01-15',
+    amount: '₫1,800,000',
+    orderStatus: 'Đang xử lý',
+    paymentStatus: 'Chờ thanh toán',
+    items: 2,
+  },
+  {
+    id: '#ORD003',
+    customer: 'Phạm Thị C',
+    date: '2024-01-14',
+    amount: '₫3,200,000',
+    orderStatus: 'Đã giao',
+    paymentStatus: 'Đã thanh toán',
+    items: 5,
+  },
+  {
+    id: '#ORD004',
+    customer: 'Lê Văn D',
+    date: '2024-01-14',
+    amount: '₫950,000',
+    orderStatus: 'Đang giao',
+    paymentStatus: 'Đã thanh toán',
+    items: 1,
+  },
+  {
+    id: '#ORD005',
+    customer: 'Hoàng Thị E',
+    date: '2024-01-13',
+    amount: '₫2,100,000',
+    orderStatus: 'Đã giao',
+    paymentStatus: 'Đã thanh toán',
+    items: 4,
+  },
+  {
+    id: '#ORD006',
+    customer: 'Võ Văn F',
+    date: '2024-01-13',
+    amount: '₫1,500,000',
+    orderStatus: 'Chờ xử lý',
+    paymentStatus: 'Chờ thanh toán',
+    items: 2,
+  },
+];
+
+export const adminProducts = [
+  {
+    id: '#PRD001',
+    name: 'Kem dưỡng da',
+    category: 'Skincare',
+    price: '₫450,000',
+    stock: 45,
+    status: 'Có sẵn',
+    rating: '4.5⭐',
+  },
+  {
+    id: '#PRD002',
+    name: 'Serum Vitamin C',
+    category: 'Skincare',
+    price: '₫650,000',
+    stock: 8,
+    status: 'Sắp hết',
+    rating: '4.8⭐',
+  },
+  {
+    id: '#PRD003',
+    name: 'Mascara',
+    category: 'Makeup',
+    price: '₫350,000',
+    stock: 120,
+    status: 'Có sẵn',
+    rating: '4.3⭐',
+  },
+  {
+    id: '#PRD004',
+    name: 'Phấn nước',
+    category: 'Makeup',
+    price: '₫280,000',
+    stock: 2,
+    status: 'Sắp hết',
+    rating: '4.6⭐',
+  },
+  {
+    id: '#PRD005',
+    name: 'Dầu gội',
+    category: 'Haircare',
+    price: '₫320,000',
+    stock: 67,
+    status: 'Có sẵn',
+    rating: '4.4⭐',
+  },
+  {
+    id: '#PRD006',
+    name: 'Kem chống nắng',
+    category: 'Skincare',
+    price: '₫380,000',
+    stock: 0,
+    status: 'Hết hàng',
+    rating: '4.7⭐',
+  },
+];
+
+export const adminCustomers = [
+  {
+    id: '#USR001',
+    name: 'Nguyễn Thị A',
+    email: 'nguyena@email.com',
+    phone: '0901234567',
+    status: 'Hoạt động',
+    joinDate: '2023-06-15',
+    totalOrders: 12,
+  },
+  {
+    id: '#USR002',
+    name: 'Trần Văn B',
+    email: 'tranb@email.com',
+    phone: '0912345678',
+    status: 'Hoạt động',
+    joinDate: '2023-08-20',
+    totalOrders: 8,
+  },
+  {
+    id: '#USR003',
+    name: 'Phạm Thị C',
+    email: 'phamc@email.com',
+    phone: '0923456789',
+    status: 'Vô hiệu hóa',
+    joinDate: '2023-05-10',
+    totalOrders: 5,
+  },
+  {
+    id: '#USR004',
+    name: 'Lê Văn D',
+    email: 'levand@email.com',
+    phone: '0934567890',
+    status: 'Hoạt động',
+    joinDate: '2024-01-05',
+    totalOrders: 3,
+  },
+  {
+    id: '#USR005',
+    name: 'Hoàng Thị E',
+    email: 'hoange@email.com',
+    phone: '0945678901',
+    status: 'Hoạt động',
+    joinDate: '2023-11-12',
+    totalOrders: 15,
+  },
+];
+
+export const adminReviews = [
+  {
+    id: '#REV001',
+    product: 'Kem dưỡng da',
+    reviewer: 'Nguyễn Thị A',
+    rating: '⭐⭐⭐⭐⭐',
+    ratingValue: 5,
+    date: '2024-01-15',
+    status: 'Đã duyệt',
+    comment: 'Sản phẩm rất tốt, da mềm mại hơn',
+  },
+  {
+    id: '#REV002',
+    product: 'Serum Vitamin C',
+    reviewer: 'Trần Văn B',
+    rating: '⭐⭐⭐⭐',
+    ratingValue: 4,
+    date: '2024-01-14',
+    status: 'Chờ duyệt',
+    comment: 'Hiệu quả tốt nhưng hơi đắt',
+  },
+  {
+    id: '#REV003',
+    product: 'Mascara',
+    reviewer: 'Phạm Thị C',
+    rating: '⭐⭐⭐',
+    ratingValue: 3,
+    date: '2024-01-13',
+    status: 'Đã duyệt',
+    comment: 'Bình thường, không quá ấn tượng',
+  },
+  {
+    id: '#REV004',
+    product: 'Phấn nước',
+    reviewer: 'Lê Văn D',
+    rating: '⭐⭐⭐⭐⭐',
+    ratingValue: 5,
+    date: '2024-01-12',
+    status: 'Đã duyệt',
+    comment: 'Tuyệt vời, lâu trôi và không bết dính',
+  },
+  {
+    id: '#REV005',
+    product: 'Dầu gội',
+    reviewer: 'Hoàng Thị E',
+    rating: '⭐⭐',
+    ratingValue: 2,
+    date: '2024-01-11',
+    status: 'Chờ duyệt',
+    comment: 'Không phù hợp với tóc của tôi',
+  },
+];
+
+export const adminShippers = [
+  {
+    id: '#SHIP001',
+    name: 'Nguyễn Văn A',
+    email: 'shipper1@email.com',
+    phone: '0901111111',
+    status: 'Hoạt động',
+    joinDate: '2023-03-01',
+    totalDeliveries: 156,
+  },
+  {
+    id: '#SHIP002',
+    name: 'Trần Thị B',
+    email: 'shipper2@email.com',
+    phone: '0902222222',
+    status: 'Hoạt động',
+    joinDate: '2023-04-15',
+    totalDeliveries: 142,
+  },
+  {
+    id: '#SHIP003',
+    name: 'Phạm Văn C',
+    email: 'shipper3@email.com',
+    phone: '0903333333',
+    status: 'Hoạt động',
+    joinDate: '2023-07-20',
+    totalDeliveries: 98,
+  },
+  {
+    id: '#SHIP004',
+    name: 'Lê Thị D',
+    email: 'shipper4@email.com',
+    phone: '0904444444',
+    status: 'Vô hiệu hóa',
+    joinDate: '2023-02-10',
+    totalDeliveries: 45,
+  },
+];
+
+// Admin mock shipments (mapped to Shipment shape for UI)
+export const adminShipments = [
+  {
+    ShipmentID: 'SHIP001',
+    OrderID: 'ORD001',
+    ShipperID: 'SHIPPER001',
+    TrackingNumber: 'TRK-0001',
+    Status: 'Đã giao',
+    ShipmentDate: '2024-01-16',
+    EstimatedDeliveryDate: '2024-01-16',
+    ActualDeliveryDate: '2024-01-16',
+    CreatedAt: '2024-01-10T08:00:00Z',
+    UpdatedAt: '2024-01-16T10:00:00Z',
+    DistanceKm: 15,
+    ShipperName: 'Nguyễn Văn A',
+  },
+  {
+    ShipmentID: 'SHIP002',
+    OrderID: 'ORD002',
+    ShipperID: 'SHIPPER002',
+    TrackingNumber: 'TRK-0002',
+    Status: 'Đang giao',
+    ShipmentDate: '2024-01-17',
+    EstimatedDeliveryDate: '2024-01-17',
+    ActualDeliveryDate: null,
+    CreatedAt: '2024-01-11T09:00:00Z',
+    UpdatedAt: '2024-01-17T09:00:00Z',
+    DistanceKm: 8,
+    ShipperName: 'Trần Thị B',
+  },
+  {
+    ShipmentID: 'SHIP003',
+    OrderID: 'ORD003',
+    ShipperID: 'SHIPPER003',
+    TrackingNumber: 'TRK-0003',
+    Status: 'Đã giao',
+    ShipmentDate: '2024-01-15',
+    EstimatedDeliveryDate: '2024-01-15',
+    ActualDeliveryDate: '2024-01-15',
+    CreatedAt: '2024-01-09T07:00:00Z',
+    UpdatedAt: '2024-01-15T12:00:00Z',
+    DistanceKm: 22,
+    ShipperName: 'Phạm Văn C',
+  },
+  {
+    ShipmentID: 'SHIP004',
+    OrderID: 'ORD004',
+    ShipperID: 'SHIPPER004',
+    TrackingNumber: 'TRK-0004',
+    Status: 'Chuẩn bị',
+    ShipmentDate: '2024-01-18',
+    EstimatedDeliveryDate: '2024-01-18',
+    ActualDeliveryDate: null,
+    CreatedAt: '2024-01-12T10:00:00Z',
+    UpdatedAt: '2024-01-18T10:00:00Z',
+    DistanceKm: 12,
+    ShipperName: 'Lê Thị D',
+  },
+  {
+    ShipmentID: 'SHIP005',
+    OrderID: 'ORD005',
+    ShipperID: 'SHIPPER001',
+    TrackingNumber: 'TRK-0005',
+    Status: 'Đã giao',
+    ShipmentDate: '2024-01-14',
+    EstimatedDeliveryDate: '2024-01-14',
+    ActualDeliveryDate: '2024-01-14',
+    CreatedAt: '2024-01-08T11:00:00Z',
+    UpdatedAt: '2024-01-14T11:00:00Z',
+    DistanceKm: 18,
+    ShipperName: 'Nguyễn Văn A',
+  },
+  {
+    ShipmentID: 'SHIP006',
+    OrderID: 'ORD006',
+    ShipperID: 'SHIPPER002',
+    TrackingNumber: 'TRK-0006',
+    Status: 'Đang giao',
+    ShipmentDate: '2024-01-17',
+    EstimatedDeliveryDate: '2024-01-17',
+    ActualDeliveryDate: null,
+    CreatedAt: '2024-01-11T14:00:00Z',
+    UpdatedAt: '2024-01-17T14:00:00Z',
+    DistanceKm: 10,
+    ShipperName: 'Trần Thị B',
   },
 ];
