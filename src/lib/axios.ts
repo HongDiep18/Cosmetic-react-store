@@ -6,18 +6,19 @@ console.log('🔍 VITE_API_BASE_URL:', (import.meta as any).env?.VITE_API_BASE_U
 const resolvedBaseURL =
   (import.meta as any).env?.VITE_API_BASE_URL ||
   // (typeof window !== 'undefined' ? window.location.origin : undefined) ||
-  'http://localhost:8000/api./v1';
+  'http://localhost:8000/api/v1';
 
 const apiClient = axios.create({
   baseURL: resolvedBaseURL,
   headers: {
     'Content-Type': 'application/json',
+    // Authorization: `Bearer ${yourAuthToken}`,
   },
 });
 
 // Attach bearer token if available
 apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('access_token');
+  const token = localStorage.getItem('access_token') || 'FAKE_TEST_TOKEN';
   if (token) {
     if (config.headers && typeof (config.headers as any).set === 'function') {
       // AxiosHeaders instance
