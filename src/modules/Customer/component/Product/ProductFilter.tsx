@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { mockCategories, cosmeticBrands } from '~/data/categories';
+import { cosmeticBrands } from '~/data/categories';
+import { useCategories } from '~/modules/Customer/hooks/useCategories';
 
 interface ProductFiltersProps {
   onFilterChange: (filters: FilterState) => void;
@@ -12,6 +13,7 @@ export interface FilterState {
 }
 
 export function ProductFilters({ onFilterChange }: ProductFiltersProps) {
+  const { data: categories = [], isLoading, error } = useCategories();
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 3000000]);
@@ -64,18 +66,24 @@ export function ProductFilters({ onFilterChange }: ProductFiltersProps) {
 
       <div className='space-y-3'>
         <h4 className='font-medium'>Danh mục</h4>
-        <div className='space-y-2'>
-          {mockCategories.map((category) => (
-            <label key={category.CategoryID} className='flex items-center gap-2 text-sm'>
-              <input
-                type='checkbox'
-                checked={selectedCategories.includes(category.CategoryName)}
-                onChange={(e) => handleCategoryChange(category.CategoryName, e.target.checked)}
-              />
-              <span>{category.CategoryName}</span>
-            </label>
-          ))}
-        </div>
+        {isLoading ? (
+          <div className='text-sm text-gray-500'>Đang tải danh mục...</div>
+        ) : error ? (
+          <div className='text-sm text-red-500'>Không thể tải danh mục</div>
+        ) : (
+          <div className='space-y-2'>
+            {categories.map((category) => (
+              <label key={category.CategoryID} className='flex items-center gap-2 text-sm'>
+                <input
+                  type='checkbox'
+                  checked={selectedCategories.includes(category.CategoryName)}
+                  onChange={(e) => handleCategoryChange(category.CategoryName, e.target.checked)}
+                />
+                <span>{category.CategoryName}</span>
+              </label>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className='space-y-3'>
