@@ -420,54 +420,6 @@ export const adminProducts = [
   },
 ];
 
-export const adminCustomers = [
-  {
-    id: '#USR001',
-    name: 'Nguyễn Thị A',
-    email: 'nguyena@email.com',
-    phone: '0901234567',
-    status: 'Hoạt động',
-    joinDate: '2023-06-15',
-    totalOrders: 12,
-  },
-  {
-    id: '#USR002',
-    name: 'Trần Văn B',
-    email: 'tranb@email.com',
-    phone: '0912345678',
-    status: 'Hoạt động',
-    joinDate: '2023-08-20',
-    totalOrders: 8,
-  },
-  {
-    id: '#USR003',
-    name: 'Phạm Thị C',
-    email: 'phamc@email.com',
-    phone: '0923456789',
-    status: 'Vô hiệu hóa',
-    joinDate: '2023-05-10',
-    totalOrders: 5,
-  },
-  {
-    id: '#USR004',
-    name: 'Lê Văn D',
-    email: 'levand@email.com',
-    phone: '0934567890',
-    status: 'Hoạt động',
-    joinDate: '2024-01-05',
-    totalOrders: 3,
-  },
-  {
-    id: '#USR005',
-    name: 'Hoàng Thị E',
-    email: 'hoange@email.com',
-    phone: '0945678901',
-    status: 'Hoạt động',
-    joinDate: '2023-11-12',
-    totalOrders: 15,
-  },
-];
-
 export const adminReviews = [
   {
     id: '#REV001',
@@ -521,46 +473,6 @@ export const adminReviews = [
   },
 ];
 
-export const adminShippers = [
-  {
-    id: '#SHIP001',
-    name: 'Nguyễn Văn A',
-    email: 'shipper1@email.com',
-    phone: '0901111111',
-    status: 'Hoạt động',
-    joinDate: '2023-03-01',
-    totalDeliveries: 156,
-  },
-  {
-    id: '#SHIP002',
-    name: 'Trần Thị B',
-    email: 'shipper2@email.com',
-    phone: '0902222222',
-    status: 'Hoạt động',
-    joinDate: '2023-04-15',
-    totalDeliveries: 142,
-  },
-  {
-    id: '#SHIP003',
-    name: 'Phạm Văn C',
-    email: 'shipper3@email.com',
-    phone: '0903333333',
-    status: 'Hoạt động',
-    joinDate: '2023-07-20',
-    totalDeliveries: 98,
-  },
-  {
-    id: '#SHIP004',
-    name: 'Lê Thị D',
-    email: 'shipper4@email.com',
-    phone: '0904444444',
-    status: 'Vô hiệu hóa',
-    joinDate: '2023-02-10',
-    totalDeliveries: 45,
-  },
-];
-
-// Admin mock shipments (mapped to Shipment shape for UI)
 export const adminShipments = [
   {
     ShipmentID: 'SHIP001',
@@ -645,5 +557,182 @@ export const adminShipments = [
     UpdatedAt: '2024-01-17T14:00:00Z',
     DistanceKm: 10,
     ShipperName: 'Trần Thị B',
+  },
+];
+
+// export const adminCustomers = [
+//   {
+//     id: '#USR001',
+//     name: 'Nguyễn Thị A',
+//     email: 'nguyena@email.com',
+//     phone: '0901234567',
+//     status: 'Hoạt động',
+//     joinDate: '2023-06-15',
+//     totalOrders: 12,
+//   },
+//   {
+//     id: '#USR002',
+//     name: 'Trần Văn B',
+//     email: 'tranb@email.com',
+//     phone: '0912345678',
+//     status: 'Hoạt động',
+//     joinDate: '2023-08-20',
+//     totalOrders: 8,
+//   },
+//   {
+//     id: '#USR003',
+//     name: 'Phạm Thị C',
+//     email: 'phamc@email.com',
+//     phone: '0923456789',
+//     status: 'Vô hiệu hóa',
+//     joinDate: '2023-05-10',
+//     totalOrders: 5,
+//   },
+//   {
+//     id: '#USR004',
+//     name: 'Lê Văn D',
+//     email: 'levand@email.com',
+//     phone: '0934567890',
+//     status: 'Hoạt động',
+//     joinDate: '2024-01-05',
+//     totalOrders: 3,
+//   },
+//   {
+//     id: '#USR005',
+//     name: 'Hoàng Thị E',
+//     email: 'hoange@email.com',
+//     phone: '0945678901',
+//     status: 'Hoạt động',
+//     joinDate: '2023-11-12',
+//     totalOrders: 15,
+//   },
+// ];
+
+// export const adminShippers = [
+//   {
+//     id: '#SHIP001',
+//     name: 'Nguyễn Văn A',
+//     email: 'shipper1@email.com',
+//     phone: '0901111111',
+//     status: 'Hoạt động',
+//     joinDate: '2023-03-01',
+//     totalDeliveries: 156,
+//   },
+//   {
+//     id: '#SHIP002',
+//     name: 'Trần Thị B',
+//     email: 'shipper2@email.com',
+//     phone: '0902222222',
+//     status: 'Hoạt động',
+//     joinDate: '2023-04-15',
+//     totalDeliveries: 142,
+//   },
+//   {
+//     id: '#SHIP003',
+//     name: 'Phạm Văn C',
+//     email: 'shipper3@email.com',
+//     phone: '0903333333',
+//     status: 'Hoạt động',
+//     joinDate: '2023-07-20',
+//     totalDeliveries: 98,
+//   },
+//   {
+//     id: '#SHIP004',
+//     name: 'Lê Thị D',
+//     email: 'shipper4@email.com',
+//     phone: '0904444444',
+//     status: 'Vô hiệu hóa',
+//     joinDate: '2023-02-10',
+//     totalDeliveries: 45,
+//   },
+// ];
+
+// Admin mock shipments (mapped to Shipment shape for UI)
+
+// export const adminCustomers = adminCustomers;
+export const adminCustomers = [
+  {
+    CustomerID: '#USR001',
+    FullName: 'Nguyễn Thị A',
+    Email: 'nguyena@email.com',
+    Phone: '0901234567',
+    Status: 'Hoạt động',
+    JoinDate: '2023-06-15',
+    TotalOrders: 12,
+  },
+  {
+    CustomerID: '#USR002',
+    FullName: 'Trần Văn B',
+    Email: 'tranb@email.com',
+    Phone: '0912345678',
+    Status: 'Hoạt động',
+    JoinDate: '2023-08-20',
+    TotalOrders: 8,
+  },
+  {
+    CustomerID: '#USR003',
+    FullName: 'Phạm Thị C',
+    Email: 'phamc@email.com',
+    Phone: '0923456789',
+    Status: 'Vô hiệu hóa',
+    JoinDate: '2023-05-10',
+    TotalOrders: 5,
+  },
+  {
+    CustomerID: '#USR004',
+    FullName: 'Lê Văn D',
+    Email: 'levand@email.com',
+    Phone: '0934567890',
+    Status: 'Hoạt động',
+    JoinDate: '2024-01-05',
+    TotalOrders: 3,
+  },
+  {
+    CustomerID: '#USR005',
+    FullName: 'Hoàng Thị E',
+    Email: 'hoange@email.com',
+    Phone: '0945678901',
+    Status: 'Hoạt động',
+    JoinDate: '2023-11-12',
+    TotalOrders: 15,
+  },
+];
+
+export const adminShippers = [
+  {
+    ShipperID: '#SHIP001',
+    FullName: 'Nguyễn Văn A',
+    Email: 'shipper1@email.com',
+    Phone: '0901111111',
+    Status: 'Hoạt động',
+    JoinDate: '2023-03-01',
+    TotalDeliveries: 156,
+  },
+  {
+    ShipperID: '#SHIP002',
+    FullName: 'Trần Thị B',
+    Email: 'shipper2@email.com',
+    Phone: '0902222222',
+    Status: 'Hoạt động',
+    JoinDate: '2023-04-15',
+    TotalDeliveries: 142,
+  },
+  {
+    ShipperID: '#SHIP003',
+    FullName: 'Phạm Văn C',
+    Email: 'shipper3@email.com',
+    Phone: '0903333333',
+    Status: 'Hoạt động',
+    JoinDate: '2023-07-20',
+    TotalDeliveries: 98,
+  },
+  {
+    ShipperID: '#SHIP004',
+    FullName: 'Lê Thị D',
+    Email: 'shipper4@email.com',
+    Phone: '0904444444',
+    Status: 'Vô hiệu hóa',
+    JoinDate: '2023-02-10',
+    TotalDeliveries: 45,
   },
 ];

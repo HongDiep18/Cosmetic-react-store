@@ -38,14 +38,14 @@ export default function AuthForm() {
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (mode === 'login') {
-      await login({ email: form.email, password: form.password });
+      await login({ Email: form.email, Password: form.password });
     } else {
       await register({
-        email: form.email,
-        password: form.password,
-        fullName: form.fullName,
-        phone: form.phone,
-        address: form.address,
+        Email: form.email,
+        Password: form.password,
+        FullName: form.fullName,
+        Phone: form.phone,
+        Address: form.address,
       });
     }
   };
@@ -99,6 +99,7 @@ export default function AuthForm() {
               required
             />
             <button
+              aria-label='..'
               type='button'
               onClick={togglePasswordVisibility}
               className='absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-gray-700'

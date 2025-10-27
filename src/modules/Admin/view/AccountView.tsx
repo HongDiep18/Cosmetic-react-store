@@ -1,45 +1,60 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Table from '../shared/Table';
 import Button from '../shared/Button';
 import Input from '../shared/Input';
-import { adminCustomers, adminShippers } from '~/data/mockData';
-import type { Customer, Shipper } from '~/types/admin';
+import { useAccounts } from '~/modules/Admin/hooks/useAdminAccounts';
+import type { CustomerResponse, ShipperResponse } from '~/modules/Admin/api/admin.api';
+
+// import { adminCustomers, adminShippers } from '~/data/mockData';
 
 export default function AccountsPage() {
   const [activeTab, setActiveTab] = useState('customers');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
-  const customers: Customer[] = adminCustomers;
-  const shippers: Shipper[] = adminShippers;
+  const { customers, shippers, loading, error, fetchCustomers, fetchShippers } = useAccounts();
+
+  useEffect(() => {
+    if (activeTab === 'customers') {
+      void fetchCustomers();
+    } else {
+      void fetchShippers();
+    }
+  }, [activeTab, fetchCustomers, fetchShippers]);
+
+  // const [customers, setCustomers] = useState(adminCustomers);
+  // const [shippers, setShippers] = useState(adminShippers);
+  // const [loading] = useState(false);
+  // const [error] = useState<string | null>(null);
 
   const customerStats = {
     total: customers.length,
-    active: customers.filter((c) => c.status === 'Hoạt động').length,
-    inactive: customers.filter((c) => c.status === 'Vô hiệu hóa').length,
-    totalOrders: customers.reduce((sum, c) => sum + (c.totalOrders || 0), 0),
+    active: customers.filter((c) => c.Status === 'Active').length,
+    inactive: customers.filter((c) => c.Status === 'Inactive').length,
+    totalOrders: customers.reduce((sum, c) => sum + (c.TotalOrders || 0), 0),
   };
 
   const shipperStats = {
     total: shippers.length,
-    active: shippers.filter((s) => s.status === 'Hoạt động').length,
-    inactive: shippers.filter((s) => s.status === 'Vô hiệu hóa').length,
-    totalDeliveries: shippers.reduce((sum, s) => sum + (s.totalDeliveries || 0), 0),
+    active: shippers.filter((s) => s.Status === 'Active').length,
+    inactive: shippers.filter((s) => s.Status === 'Inactive').length,
+    totalDeliveries: shippers.reduce((sum, s) => sum + (s.TotalDeliveries || 0), 0),
   };
 
-  const filteredCustomers = customers.filter((customer) => {
+  // 🔍 Lọc dữ liệu theo search và trạng thái
+  const filteredCustomers: CustomerResponse[] = customers.filter((customer) => {
     const matchesSearch =
-      customer.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (customer.email ?? '').toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesStatus = statusFilter === 'all' || customer.status === statusFilter;
+      customer.FullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (customer.Email ?? '').toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesStatus = statusFilter === 'all' || customer.Status === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
-  const filteredShippers = shippers.filter((shipper) => {
+  const filteredShippers: ShipperResponse[] = shippers.filter((shipper) => {
     const matchesSearch =
-      shipper.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (shipper.email ?? '').toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesStatus = statusFilter === 'all' || shipper.status === statusFilter;
+      shipper.FullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (shipper.Email ?? '').toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesStatus = statusFilter === 'all' || shipper.Status === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
@@ -97,6 +112,10 @@ export default function AccountsPage() {
         </button>
       </div>
 
+      {/* Loading / Error */}
+      {loading && <p className='text-center text-foreground-muted'>Đang tải dữ liệu...</p>}
+      {error && <p className='text-center text-danger mt-2'>{error}</p>}
+
       {/* Statistics */}
       {activeTab === 'customers' && (
         <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4'>
@@ -151,21 +170,53 @@ export default function AccountsPage() {
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
           />
           <select
+            aria-label='...'
             value={statusFilter}
             onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value)}
             className='px-4 py-2 bg-surface-light border border-border rounded text-foreground focus:outline-none focus:border-primary'
           >
             <option value='all'>Tất cả trạng thái</option>
-            <option value='Hoạt động'>Hoạt động</option>
-            <option value='Vô hiệu hóa'>Vô hiệu hóa</option>
+            <option value='Active'>Hoạt động</option>
+            <option value='Inactive'>Vô hiệu hóa</option>
           </select>
           <Button variant='primary'>Tìm kiếm</Button>
         </div>
       </div>
 
       {/* Content */}
-      {activeTab === 'customers' && <Table columns={customerColumns} data={filteredCustomers} />}
-      {activeTab === 'shippers' && <Table columns={shipperColumns} data={filteredShippers} />}
+      {/* {activeTab === 'customers' && <Table columns={customerColumns} data={filteredCustomers} />}
+      {activeTab === 'shippers' && <Table columns={shipperColumns} data={filteredShippers} />} */}
+
+      {/* Content */}
+      {activeTab === 'customers' && (
+        <Table
+          columns={customerColumns}
+          data={filteredCustomers.map((c) => ({
+            id: c.CustomerID,
+            name: c.FullName,
+            email: c.Email,
+            phone: c.Phone,
+            joinDate: new Date(c.CreatedAt ?? new Date()).toLocaleDateString('vi-VN'),
+            totalOrders: c.TotalOrders,
+            status: c.Status,
+          }))}
+        />
+      )}
+
+      {activeTab === 'shippers' && (
+        <Table
+          columns={shipperColumns}
+          data={filteredShippers.map((s) => ({
+            id: s.ShipperID,
+            name: s.FullName,
+            email: s.Email,
+            phone: s.Phone,
+            joinDate: s.CreatedAt ? new Date(s.CreatedAt).toLocaleDateString('vi-VN') : '',
+            totalDeliveries: s.TotalDeliveries,
+            status: s.Status,
+          }))}
+        />
+      )}
     </div>
   );
 }
