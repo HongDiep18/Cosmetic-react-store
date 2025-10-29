@@ -1,31 +1,63 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Table from '../shared/Table';
 import Button from '../shared/Button';
 import Input from '../shared/Input';
-import type { Shipment } from '~/types/admin';
-import { adminShipments, adminShippers } from '~/data/mockData';
+import { adminShippers } from '~/data/mockData';
+import { getShipmentStats, type ShipmentStatsOut } from '../api/shipments.api';
+import { getAllShipments, type ShipmentOut } from '../api/shipments.api';
 
 export default function ShipmentsPage() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [shipperFilter, setShipperFilter] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState<string>('');
 
-  const shipments: Shipment[] = adminShipments;
+  const [stats, setStats] = useState<ShipmentStatsOut>({
+    TotalShipments: 0,
+    Preparing: 0,
+    Delivering: 0,
+    Delivered: 0,
+  });
+  const [shipments, setShipments] = useState<ShipmentOut[]>([]);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const stats = {
-    total: shipments.length,
-    preparing: shipments.filter((s) => s.Status === 'Chuẩn bị').length,
-    inTransit: shipments.filter((s) => s.Status === 'Đang giao').length,
-    delivered: shipments.filter((s) => s.Status === 'Đã giao').length,
-    totalDistance: shipments.reduce((sum, s) => sum + (s.DistanceKm ?? 0), 0),
-  };
+  useEffect(() => {
+    const fetchData = async () => {
+      setLoading(true);
+      try {
+        const [statsData, shipmentsData] = await Promise.all([
+          getShipmentStats(),
+          getAllShipments(),
+        ]);
+        setStats(statsData);
+        setShipments(shipmentsData as ShipmentOut[]);
+      } catch (err) {
+        console.error('Error fetching shipments or stats:', err);
+        setError('Không thể tải dữ liệu vận đơn');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, []);
 
   const filteredShipments = shipments.filter((shipment) => {
     const matchesSearch =
       (shipment.ShipmentID ?? '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       (shipment.OrderID ?? '').toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesStatus = statusFilter === 'all' || shipment.Status === statusFilter;
-    const matchesShipper = shipperFilter === 'all' || shipment.ShipperName === shipperFilter;
+
+    const s = (shipment.Status ?? '').toLowerCase();
+    const f = statusFilter.toLowerCase();
+    const matchesStatus =
+      statusFilter === 'all' ||
+      s === f ||
+      s.includes(f) ||
+      (f === 'chuẩn bị' && s.includes('prepar')) ||
+      (f === 'đang giao' && (s.includes('deliver') || s.includes('in'))) ||
+      (f === 'đã giao' && s.includes('deliver'));
+
+    const matchesShipper =
+      shipperFilter === 'all' || (shipment.ShipperName ?? '') === shipperFilter;
     return matchesSearch && matchesStatus && matchesShipper;
   });
 
@@ -33,13 +65,12 @@ export default function ShipmentsPage() {
     { key: 'ShipmentID', label: 'Mã vận đơn' },
     { key: 'OrderID', label: 'Mã đơn hàng' },
     { key: 'ShipperName', label: 'Tên Shipper' },
-    { key: 'DistanceKm', label: 'Khoảng cách (km)' },
     { key: 'EstimatedDeliveryDate', label: 'Ngày dự kiến' },
     { key: 'ActualDeliveryDate', label: 'Ngày thực tế' },
     { key: 'Status', label: 'Trạng thái' },
   ];
 
-  const shippers = adminShippers.map((s) => s.name);
+  const shippers = adminShippers.map((s) => s.FullName);
 
   return (
     <div className='p-8 space-y-6'>
@@ -51,26 +82,22 @@ export default function ShipmentsPage() {
         <Button variant='primary'>+ Tạo vận đơn</Button>
       </div>
 
-      <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4'>
+      <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4'>
         <div className='bg-surface border border-border rounded-lg p-4'>
           <p className='text-foreground-muted text-sm'>Tổng vận đơn</p>
-          <p className='text-2xl font-bold text-foreground mt-2'>{stats.total}</p>
+          <p className='text-2xl font-bold text-foreground mt-2'>{stats.TotalShipments}</p>
         </div>
         <div className='bg-surface border border-border rounded-lg p-4'>
           <p className='text-foreground-muted text-sm'>Chuẩn bị</p>
-          <p className='text-2xl font-bold text-warning mt-2'>{stats.preparing}</p>
+          <p className='text-2xl font-bold text-warning mt-2'>{stats.Preparing}</p>
         </div>
         <div className='bg-surface border border-border rounded-lg p-4'>
           <p className='text-foreground-muted text-sm'>Đang giao</p>
-          <p className='text-2xl font-bold text-primary mt-2'>{stats.inTransit}</p>
+          <p className='text-2xl font-bold text-primary mt-2'>{stats.Delivering}</p>
         </div>
         <div className='bg-surface border border-border rounded-lg p-4'>
           <p className='text-foreground-muted text-sm'>Đã giao</p>
-          <p className='text-2xl font-bold text-success mt-2'>{stats.delivered}</p>
-        </div>
-        <div className='bg-surface border border-border rounded-lg p-4'>
-          <p className='text-foreground-muted text-sm'>Tổng km</p>
-          <p className='text-2xl font-bold text-foreground mt-2'>{stats.totalDistance} km</p>
+          <p className='text-2xl font-bold text-success mt-2'>{stats.Delivered}</p>
         </div>
       </div>
 
@@ -109,7 +136,13 @@ export default function ShipmentsPage() {
       </div>
 
       {/* Table */}
-      <Table columns={columns} data={filteredShipments} />
+      {loading ? (
+        <div className='p-6 bg-surface border border-border rounded'>Đang tải vận đơn...</div>
+      ) : error ? (
+        <div className='p-6 bg-surface border border-border rounded text-destructive'>{error}</div>
+      ) : (
+        <Table columns={columns} data={filteredShipments as unknown as Record<string, unknown>[]} />
+      )}
     </div>
   );
 }

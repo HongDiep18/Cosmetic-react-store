@@ -65,7 +65,7 @@ export async function apiGetCustomers(): Promise<CustomerResponse[]> {
 
 // ✅ Lấy danh sách shipper
 export async function apiGetShippers(): Promise<ShipperResponse[]> {
-  const res = await apiClient.get('/admin/accountview/shippers', {
+  const res = await apiClient.get('api/shippers/list-shippers', {
     headers: getAuthHeaders(),
   });
   return res.data as ShipperResponse[];
