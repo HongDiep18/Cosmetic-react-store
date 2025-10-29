@@ -81,12 +81,18 @@ export default function Table<T extends Record<string, unknown>>({ columns, data
                 ))}
                 <td className='py-4 px-6 text-sm'>
                   <div className='flex gap-2'>
-                    <button className='text-primary hover:text-primary-light transition-colors'>
-                      Xem
-                    </button>
-                    <button className='text-primary hover:text-primary-light transition-colors'>
-                      Sửa
-                    </button>
+                    {row.actions ? (
+                      (row.actions as React.ReactNode)
+                    ) : (
+                      <>
+                        <button className='text-primary hover:text-primary-light transition-colors'>
+                          Xem
+                        </button>
+                        <button className='text-primary hover:text-primary-light transition-colors'>
+                          Sửa
+                        </button>
+                      </>
+                    )}
                   </div>
                 </td>
               </tr>

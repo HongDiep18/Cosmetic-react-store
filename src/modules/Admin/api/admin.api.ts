@@ -22,27 +22,52 @@ export type ShipperRequest = {
 };
 
 export type CustomerResponse = {
-  CustomerID: string; // hoặc _id nếu backend trả về _id
+  CustomerID: string;
   FullName: string;
-  Email?: string; // DB hiện không có Email, nên để optional
+  Email?: string;
   Phone?: string;
   Address?: string;
-  Status?: string; // có thể là "Hoạt động" / "Vô hiệu hóa"
-  TotalOrders?: number; // tổng số đơn hàng, backend có thể tính
-  CreatedAt?: string; // ✅ khớp với DB
-  UpdatedAt?: string; // ✅ thêm nếu cần
+  Status?: string;
+  TotalOrders?: number;
+  CreatedAt?: string;
+  UpdatedAt?: string;
 };
 
 export type ShipperResponse = {
-  ShipperID: string; // tương ứng _id hoặc ShipperID bạn trả ra từ backend
+  ShipperID: string;
   FullName: string;
-  Email?: string; // có thể không bắt buộc vì DB bạn không thấy email
+  Email?: string;
   Phone?: string;
-  VehicleNumber?: string; // nếu có trong DB
-  Status?: string; // ví dụ "Hoạt động" / "Vô hiệu hóa"
-  TotalDeliveries?: number; // tổng số lần giao hàng
-  CreatedAt?: string; // ✅ khớp với DB
-  UpdatedAt?: string; // ✅ thêm luôn nếu có thể dùng sau này
+  VehicleNumber?: string;
+  Status?: string;
+  TotalDeliveries?: number;
+  CreatedAt?: string;
+  UpdatedAt?: string;
+};
+
+export type AccountResponse = {
+  AccountID: string; // hoặc _id
+  UserID?: string;
+  ShipperID?: string;
+  Email: string;
+  RoleName: string;
+  RoleID: string;
+  Status: string;
+  FullName: string;
+  PasswordHash?: string;
+  Phone?: string;
+  Address?: string;
+  TotalDeliveries?: number;
+  TotalOrders?: number;
+  CreatedAt?: string;
+  UpdatedAt?: string;
+};
+
+export type AccountRequest = {
+  Email: string;
+  Password?: string;
+  RoleID?: string;
+  Status?: string;
 };
 
 // -------------------
@@ -56,11 +81,11 @@ function getAuthHeaders() {
 }
 
 // ✅ Lấy danh sách khách hàng
-export async function apiGetCustomers(): Promise<CustomerResponse[]> {
+export async function apiGetCustomers(): Promise<AccountResponse[]> {
   const res = await apiClient.get('/admin/accountview/customers', {
     headers: getAuthHeaders(),
   });
-  return res.data as CustomerResponse[];
+  return res.data as AccountResponse[];
 }
 
 // ✅ Lấy danh sách shipper
@@ -70,29 +95,49 @@ export async function apiGetShippers(): Promise<ShipperResponse[]> {
   });
   return res.data as ShipperResponse[];
 }
+// -------------------
+// 🔹 ACCOUNT APIs
+// -------------------
 
-// ✅ Thêm khách hàng
-export async function apiCreateCustomer(data: CustomerRequest): Promise<CustomerResponse> {
-  const res = await apiClient.post('/admin/accountview/customers', data, {
+/** Lấy danh sách tất cả account (merge cả user info nếu backend có) */
+export async function apiGetAccounts(): Promise<AccountResponse[]> {
+  const res = await apiClient.get('/admin/accountview/accounts', {
     headers: getAuthHeaders(),
   });
-  return res.data as CustomerResponse;
+
+  return res.data as AccountResponse[];
 }
 
-// ✅ Cập nhật khách hàng
-export async function apiUpdateCustomer(
+/** Lấy chi tiết 1 account theo ID */
+export async function apiGetAccountById(id: string): Promise<AccountResponse> {
+  const res = await apiClient.get(`/admin/accountview/accounts/${id}`, {
+    headers: getAuthHeaders(),
+  });
+  return res.data as AccountResponse;
+}
+
+/** Tạo mới account (dành cho admin thêm người dùng) */
+export async function apiCreateAccount(data: AccountRequest): Promise<AccountResponse> {
+  const res = await apiClient.post('/admin/accountview/accounts', data, {
+    headers: getAuthHeaders(),
+  });
+  return res.data as AccountResponse;
+}
+
+/** Cập nhật account (trạng thái, role, v.v.) */
+export async function apiUpdateAccount(
   id: string,
-  data: Partial<CustomerRequest>,
-): Promise<CustomerResponse> {
-  const res = await apiClient.patch(`/admin/accountview/customers/${id}`, data, {
+  data: Partial<AccountRequest>,
+): Promise<AccountResponse> {
+  const res = await apiClient.patch(`/admin/accountview/accounts/${id}`, data, {
     headers: getAuthHeaders(),
   });
-  return res.data as CustomerResponse;
+  return res.data as AccountResponse;
 }
 
-// ✅ Xóa khách hàng
-export async function apiDeleteCustomer(id: string): Promise<{ message: string }> {
-  const res = await apiClient.delete(`/admin/accountview/customers/${id}`, {
+/** Xóa account */
+export async function apiDeleteAccount(id: string): Promise<{ message: string }> {
+  const res = await apiClient.delete(`/admin/accountview/accounts/${id}`, {
     headers: getAuthHeaders(),
   });
   return res.data;

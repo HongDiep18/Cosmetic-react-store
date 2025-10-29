@@ -2,13 +2,15 @@ import { createContext, useContext, useEffect, useMemo, useState, useCallback } 
 import {
   apiGetCustomers,
   apiGetShippers,
+  apiGetAccounts,
   type CustomerResponse,
   type ShipperResponse,
+  type AccountResponse,
 } from '../api/admin.api';
 
 type AccountsContextValue = {
-  customers: CustomerResponse[];
-  shippers: ShipperResponse[];
+  customers: AccountResponse[];
+  shippers: AccountResponse[];
   loading: boolean;
   error: string | null;
   fetchCustomers: () => Promise<void>;
@@ -26,8 +28,8 @@ function extractErrorMessage(e: any): string {
 }
 
 export function AccountsProvider({ children }: { children: React.ReactNode }) {
-  const [customers, setCustomers] = useState<CustomerResponse[]>([]);
-  const [shippers, setShippers] = useState<ShipperResponse[]>([]);
+  const [customers, setCustomers] = useState<AccountResponse[]>([]);
+  const [shippers, setShippers] = useState<AccountResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,7 +37,7 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiGetCustomers();
+      const res = await apiGetAccounts();
       setCustomers(res);
     } catch (e: any) {
       console.error('❌ Lỗi tải customers:', e);
@@ -49,7 +51,7 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiGetShippers();
+      const res = await apiGetAccounts();
       setShippers(res);
     } catch (e: any) {
       console.error('❌ Lỗi tải shippers:', e);

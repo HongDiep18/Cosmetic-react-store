@@ -8,7 +8,7 @@ export type RegisterRequest = {
   FullName: string;
   Phone: string;
   Address: string;
-  RoleID?: string; // Optional, backend should assign default customer role
+  RoleID?: string;
 };
 
 export type TokenResponse = { AccessToken: string; RefreshToken?: string | null };
