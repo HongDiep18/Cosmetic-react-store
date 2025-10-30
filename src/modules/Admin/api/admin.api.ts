@@ -29,8 +29,8 @@ export type CustomerResponse = {
   Address?: string;
   Status?: string; // có thể là "Hoạt động" / "Vô hiệu hóa"
   TotalOrders?: number; // tổng số đơn hàng, backend có thể tính
-  CreatedAt?: string; // ✅ khớp với DB
-  UpdatedAt?: string; // ✅ thêm nếu cần
+  CreatedAt?: string; //  khớp với DB
+  UpdatedAt?: string; //  thêm nếu cần
 };
 
 export type ShipperResponse = {
@@ -41,8 +41,8 @@ export type ShipperResponse = {
   VehicleNumber?: string; // nếu có trong DB
   Status?: string; // ví dụ "Hoạt động" / "Vô hiệu hóa"
   TotalDeliveries?: number; // tổng số lần giao hàng
-  CreatedAt?: string; // ✅ khớp với DB
-  UpdatedAt?: string; // ✅ thêm luôn nếu có thể dùng sau này
+  CreatedAt?: string; //  khớp với DB
+  UpdatedAt?: string; //  thêm luôn nếu có thể dùng sau này
 };
 
 // -------------------
@@ -55,7 +55,7 @@ function getAuthHeaders() {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-// ✅ Lấy danh sách khách hàng
+//  Lấy danh sách khách hàng
 export async function apiGetCustomers(): Promise<CustomerResponse[]> {
   const res = await apiClient.get('/admin/accountview/customers', {
     headers: getAuthHeaders(),
@@ -63,7 +63,7 @@ export async function apiGetCustomers(): Promise<CustomerResponse[]> {
   return res.data as CustomerResponse[];
 }
 
-// ✅ Lấy danh sách shipper
+//  Lấy danh sách shipper
 export async function apiGetShippers(): Promise<ShipperResponse[]> {
   const res = await apiClient.get('api/shippers/list-shippers', {
     headers: getAuthHeaders(),
@@ -71,7 +71,7 @@ export async function apiGetShippers(): Promise<ShipperResponse[]> {
   return res.data as ShipperResponse[];
 }
 
-// ✅ Thêm khách hàng
+//  Thêm khách hàng
 export async function apiCreateCustomer(data: CustomerRequest): Promise<CustomerResponse> {
   const res = await apiClient.post('/admin/accountview/customers', data, {
     headers: getAuthHeaders(),
@@ -79,7 +79,7 @@ export async function apiCreateCustomer(data: CustomerRequest): Promise<Customer
   return res.data as CustomerResponse;
 }
 
-// ✅ Cập nhật khách hàng
+//  Cập nhật khách hàng
 export async function apiUpdateCustomer(
   id: string,
   data: Partial<CustomerRequest>,
@@ -90,7 +90,7 @@ export async function apiUpdateCustomer(
   return res.data as CustomerResponse;
 }
 
-// ✅ Xóa khách hàng
+//  Xóa khách hàng
 export async function apiDeleteCustomer(id: string): Promise<{ message: string }> {
   const res = await apiClient.delete(`/admin/accountview/customers/${id}`, {
     headers: getAuthHeaders(),
