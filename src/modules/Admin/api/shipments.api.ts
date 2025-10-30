@@ -1,9 +1,11 @@
 import axiosInstance from '../../../lib/axios';
+import type { ShipmentStatus } from '~/types/shipment';
 
 export interface ShipmentStatsOut {
   TotalShipments: number;
-  Preparing: number;
-  Delivering: number;
+  Pending: number;
+  Processing: number;
+  Shipped: number;
   Delivered: number;
 }
 
@@ -11,7 +13,7 @@ export interface ShipmentCreate {
   OrderID: string;
   ShipperID: string;
   TrackingNumber: string;
-  Status: string;
+  Status: ShipmentStatus;
   ShipmentDate?: string;
   EstimatedDeliveryDate: string;
   ActualDeliveryDate?: string;
@@ -31,7 +33,7 @@ export interface ShipmentOut {
   ShipperID: string;
   ShipperName?: string | null;
   TrackingNumber: string;
-  Status: string;
+  Status: ShipmentStatus;
   ShipmentDate: string;
   EstimatedDeliveryDate: string;
   ActualDeliveryDate?: string;
@@ -40,10 +42,9 @@ export interface ShipmentOut {
 }
 
 export interface ShipperOut {
-  ShipperID: string;
-  AccountID: string;
-  FullName: string;
-  Phone: string;
+  _id: string;
+  fullName: string;
+  phone: string;
   CreatedAt: string;
   UpdatedAt: string;
 }
@@ -66,8 +67,27 @@ export interface OrderOut {
 
 // Get shipment statistics
 export const getShipmentStats = async (): Promise<ShipmentStatsOut> => {
-  const response = await axiosInstance.get('/api/shipments/stats');
-  return response.data;
+  const candidates = [
+    'http://localhost:8000/api/shipments/stats',
+    'http://localhost:8000/api/shipments/stats/',
+    '/api/shipments/stats',
+    '/shipments/stats',
+    '/api/shipments/stats/',
+  ];
+  let lastError: any = null;
+  for (const url of candidates) {
+    try {
+      const response = await axiosInstance.get(url);
+      console.debug('[shipments.api] GET success:', url);
+      return response.data;
+    } catch (err: any) {
+      lastError = err;
+      // try next if 404, otherwise rethrow
+      if (err?.response?.status && err.response.status !== 404) throw err;
+    }
+  }
+  // if none succeeded, throw the last error to be handled by caller
+  throw lastError || new Error('Could not fetch shipment stats');
 };
 
 // Create a new shipment
@@ -78,20 +98,55 @@ export const createShipment = async (data: ShipmentCreate): Promise<ShipmentOut>
 
 // Get all shipments
 export const getAllShipments = async (): Promise<ShipmentOut[]> => {
-  const response = await axiosInstance.get('/api/shipments/list-all');
-  return response.data;
+  try {
+    const response = await axiosInstance.get('/api/shipments/list-all');
+    console.debug('[shipments.api] GET success:', '/api/shipments/list-all');
+    return response.data;
+  } catch (err: any) {
+    if (err?.response?.status === 404) {
+      // Try fallback endpoint
+      const response = await axiosInstance.get('/api/shipments');
+      return response.data;
+    }
+    throw err;
+  }
 };
 
 // Get all shippers
 export const getAllShippers = async (): Promise<ShipperOut[]> => {
-  const response = await axiosInstance.get('/accountview/shippers');
-  return response.data;
+  const candidates = [
+    'http://localhost:8000/api/shippers/list-shippers',
+    'http://localhost:8000/api/shippers/list-shippers/',
+    '/api/shippers/list-shippers',
+    '/shippers/list-shippers',
+    '/api/shippers',
+    '/shippers',
+  ];
+  let lastError: any = null;
+  for (const url of candidates) {
+    try {
+      const response = await axiosInstance.get(url);
+      console.debug('[shipments.api] GET shippers success:', url);
+      return response.data;
+    } catch (err: any) {
+      lastError = err;
+      if (err?.response?.status && err.response.status !== 404) throw err;
+    }
+  }
+  throw lastError || new Error('Could not fetch shippers list');
 };
 
 // Get all orders
 export const getAllOrders = async (): Promise<OrderOut[]> => {
-  const response = await axiosInstance.get('/api/orders/list-orders');
-  return response.data;
+  // Prefer absolute URL to avoid baseURL misconfiguration issues
+  try {
+    const resp = await axiosInstance.get('http://localhost:8000/api/orders/list-orders');
+    return resp.data && resp.data.value ? resp.data.value : resp.data;
+  } catch (err) {
+    // fallback to relative path
+    const response = await axiosInstance.get('/api/orders/list-orders');
+    return response.data && response.data.value ? response.data.value : response.data;
+  }
 };
 
 // Create a new order

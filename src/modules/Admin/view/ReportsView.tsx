@@ -249,14 +249,7 @@
 // }
 
 import { useEffect, useState } from 'react';
-import {
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-} from 'recharts';
+import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from 'recharts';
 import Button from '../shared/Button';
 
 export default function ReportsPage() {
@@ -374,14 +367,12 @@ export default function ReportsPage() {
       {/* ================== VIEW: SẢN PHẨM BÁN CHẠY ================== */}
       {activeView === 'topProducts' && (
         <div className='mt-6'>
-          <h2 className='text-2xl font-semibold text-foreground mb-2'>
-            Sản phẩm bán chạy nhất
-          </h2>
+          <h2 className='text-2xl font-semibold text-foreground mb-2'>Sản phẩm bán chạy nhất</h2>
 
           {/* Bộ lọc tháng/năm */}
           <div className='flex items-center gap-4 mt-4'>
             <div>
-              <label className='block text-sm font-medium text-gray-700'>
+              <label htmlFor='filter-day' className='block text-sm font-medium text-gray-700'>
                 Chọn tháng/năm
               </label>
               <input
@@ -440,7 +431,7 @@ export default function ReportsPage() {
           {/* Bộ lọc năm */}
           <div className='flex items-center gap-4 mt-4'>
             <div>
-              <label className='block text-sm font-medium text-gray-700'>
+              <label htmlFor='filter-year' className='block text-sm font-medium text-gray-700'>
                 Chọn năm
               </label>
               <input
