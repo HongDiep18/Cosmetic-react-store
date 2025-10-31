@@ -5,6 +5,8 @@ interface ProductCardProps {
   product: Product;
 }
 
+// Note: ProductCard chỉ nhận dữ liệu qua props và không gọi Hook ngoài component
+
 export function ProductCard({ product }: ProductCardProps) {
   const discountPercent = product.OriginalPrice
     ? Math.round(((product.OriginalPrice - product.Price) / product.OriginalPrice) * 100)

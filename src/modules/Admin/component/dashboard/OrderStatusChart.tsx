@@ -1,29 +1,49 @@
-export default function OrderStatusChart() {
-  const statuses = [
-    { name: 'Đang xử lý', count: 45, color: 'bg-warning', percentage: 35 },
-    { name: 'Đã giao', count: 78, color: 'bg-success', percentage: 60 },
-    { name: 'Đã hủy', count: 12, color: 'bg-danger', percentage: 5 },
-  ];
+import React, { useEffect, useState } from 'react';
+
+interface StatusSummary {
+  [key: string]: number; // key là status, value là số lượng
+}
+
+export default function OrderStatusSummary() {
+  const [summary, setSummary] = useState<StatusSummary>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchSummary = async () => {
+      try {
+        const response = await fetch('http://127.0.0.1:8000/api/v1/orders/status-summary');
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        const data: StatusSummary = await response.json();
+        setSummary(data);
+      } catch (err: any) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchSummary();
+  }, []);
+
+  if (loading) return <div>Loading...</div>;
+  if (error) return <div>Error: {error}</div>;
 
   return (
-    <div className='bg-surface border border-border rounded-lg p-6'>
-      <h3 className='text-lg font-bold text-foreground mb-6'>Trạng thái Đơn hàng</h3>
-      <div className='space-y-4'>
-        {statuses.map((status) => (
-          <div key={status.name}>
-            <div className='flex items-center justify-between mb-2'>
-              <span className='text-sm font-medium text-foreground'>{status.name}</span>
-              <span className='text-sm text-foreground-muted'>{status.count}</span>
-            </div>
-            <div className='w-full bg-surface-light rounded-full h-2 overflow-hidden'>
-              <div
-                className={`${status.color} h-full rounded-full`}
-                style={{ width: `${status.percentage}%` }}
-              />
-            </div>
-          </div>
+    <div>
+      <h2 style={{ marginBottom: '20px', paddingLeft: '2px', fontWeight: 'bold' }}>
+        Tổng các trạng thái đơn hàng
+      </h2>
+
+      <ul>
+        {Object.entries(summary).map(([status, count]) => (
+          <li key={status} style={{ fontSize: '15px', fontWeight: 'normal', marginBottom: '10px' }}>
+            {status}: {count}
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }
