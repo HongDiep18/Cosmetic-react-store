@@ -1,9 +1,47 @@
 // HomeView: index content for the customer layout
-import { mockProducts } from '~/data/mockData';
+
+import { useEffect, useState } from 'react';
+import { getProducts } from '~/modules/Customer/api/products.api';
+import type { Product } from '~/types/product';
 
 export default function HomeView() {
+  const [mockProducts, setMockProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string>('');
+
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        setLoading(true);
+        setErrorMsg('');
+        const allProducts = await getProducts();
+        // Nếu không có Status, hiển thị tất cả; nếu có thì ưu tiên 'Available'
+        const availableProducts = Array.isArray(allProducts)
+          ? allProducts.filter((p: any) => (p?.Status ? p.Status === 'Available' : true))
+          : [];
+        setMockProducts(availableProducts);
+      } catch (error) {
+        setMockProducts([]);
+        setErrorMsg('Không thể tải sản phẩm. Vui lòng thử lại.');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchProducts();
+  }, []);
+
   return (
     <>
+      {loading && (
+        <div className='container mx-auto px-4 py-6'>
+          <p className='text-gray-600'>Đang tải dữ liệu...</p>
+        </div>
+      )}
+      {!loading && errorMsg && (
+        <div className='container mx-auto px-4 py-6'>
+          <p className='text-red-600'>{errorMsg}</p>
+        </div>
+      )}
       <section className='bg-gradient-to-r from-pink-100 to-purple-100'>
         <div className='container mx-auto px-4 py-12 md:py-16 grid md:grid-cols-2 gap-8 items-center'>
           <div className='space-y-4'>
