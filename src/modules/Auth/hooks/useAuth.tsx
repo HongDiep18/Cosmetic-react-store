@@ -78,25 +78,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // const login = useCallback(
-  //   async (payload: LoginRequest) => {
-  //     setLoading(true);
-  //     setError(null);
-  //     try {
-  //       const res = await apiLogin(payload);
-  //       const accessToken = res.AccessToken;
-  //       localStorage.setItem('access_token', accessToken);
-  //       setToken(accessToken);
-  //       await refreshUser();
-  //     } catch (e: any) {
-  //       setError(extractErrorMessage(e) || 'Đăng nhập thất bại');
-  //     } finally {
-  //       setLoading(false);
-  //     }
-  //   },
-  //   [refreshUser],
-  // );
-
   const login = useCallback(
     async (payload: LoginRequest) => {
       setLoading(true);

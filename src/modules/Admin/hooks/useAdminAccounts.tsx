@@ -1,12 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
-import {
-  apiGetCustomers,
-  apiGetShippers,
-  apiGetAccounts,
-  type CustomerResponse,
-  type ShipperResponse,
-  type AccountResponse,
-} from '../api/admin.api';
+import { apiGetAccounts, type AccountResponse } from '../api/admin.api';
 
 type AccountsContextValue = {
   customers: AccountResponse[];
@@ -38,7 +31,8 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
     setError(null);
     try {
       const res = await apiGetAccounts();
-      setCustomers(res);
+      const filtered = res.filter((acc) => acc.RoleName === 'User');
+      setCustomers(filtered);
     } catch (e: any) {
       console.error('❌ Lỗi tải customers:', e);
       setError(extractErrorMessage(e));
@@ -52,7 +46,8 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
     setError(null);
     try {
       const res = await apiGetAccounts();
-      setShippers(res);
+      const filtered = res.filter((acc) => acc.RoleName === 'Shipper');
+      setShippers(filtered);
     } catch (e: any) {
       console.error('❌ Lỗi tải shippers:', e);
       setError(extractErrorMessage(e));
@@ -62,7 +57,6 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    // tự động tải khách hàng mặc định khi vào trang
     void fetchCustomers();
   }, [fetchCustomers]);
 

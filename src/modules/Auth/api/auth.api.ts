@@ -7,8 +7,7 @@ export type RegisterRequest = {
   Password: string;
   FullName: string;
   Phone: string;
-  Address: string;
-  RoleID?: string;
+  Address?: string;
 };
 
 export type TokenResponse = { AccessToken: string; RefreshToken?: string | null };
@@ -55,6 +54,7 @@ export async function apiRefreshToken(refreshToken: string): Promise<TokenRespon
 
 export async function apiMe(): Promise<User> {
   const res = await apiClient.get('/auth/me');
+  console.log('==> [apiMe] Dữ liệu nhận từ /auth/me:', res.data);
   return res.data as User;
 }
 

@@ -5,9 +5,17 @@ import Input from '../shared/Input';
 import { useAccounts } from '~/modules/Admin/hooks/useAdminAccounts';
 import type { AccountResponse } from '~/modules/Admin/api/admin.api';
 import { RegisterRequest, apiRegister } from '~/modules/Auth/api/auth.api';
+import {
+  apiUpdateUser,
+  apiUpdateAccountStatus,
+  apiUpdateShipper,
+  apiRegisterShipper,
+} from '~/modules/Admin/api/admin.api';
 export default function AccountsPage() {
   const [activeTab, setActiveTab] = useState('customers');
+
   const [searchTerm, setSearchTerm] = useState('');
+
   const [statusFilter, setStatusFilter] = useState('all');
 
   const { customers, shippers, loading, error, fetchCustomers, fetchShippers } = useAccounts();
@@ -19,6 +27,17 @@ export default function AccountsPage() {
       void fetchShippers();
     }
   }, [activeTab, fetchCustomers, fetchShippers]);
+
+  useEffect(() => {
+    const savedTab = localStorage.getItem('activeTab');
+    if (savedTab) {
+      setActiveTab(savedTab);
+    }
+  }, []);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeTab, searchTerm, statusFilter]);
 
   const customerStats = {
     total: customers.length,
@@ -78,11 +97,13 @@ export default function AccountsPage() {
     { key: 'status', label: 'Trạng thái' },
   ];
 
-  // ----------------------------------------------------------------------
-  // Form thêm / sửa tài khoản
+  // ----------------------------CRUD------------------------------------------
   const [formData, setFormData] = useState({
     idAccount: '',
     idUser: '',
+    idShipper: '',
+    roleName: '',
+
     fullName: '',
     password: '',
     email: '',
@@ -112,6 +133,8 @@ export default function AccountsPage() {
     setFormData({
       idAccount: '',
       idUser: '',
+      idShipper: '',
+      roleName: '',
       fullName: '',
       password: '',
       email: '',
@@ -122,6 +145,9 @@ export default function AccountsPage() {
     setOriginalData({
       idAccount: '',
       idUser: '',
+      idShipper: '',
+
+      roleName: '',
       fullName: '',
       password: '',
       email: '',
@@ -133,12 +159,37 @@ export default function AccountsPage() {
 
   const handleSubmit = async () => {
     try {
+      // Cập Nhật
       if (isEditing) {
-        console.log('Cập nhật tài khoản:', formData);
-        // TODO: gọi API cập nhật nếu có
+        // Cập nhật thông tin user
+        if (formData.roleName === 'User' && formData.idUser) {
+          await apiUpdateUser(formData.idUser, {
+            FullName: formData.fullName,
+            Phone: formData.phone,
+            Address: formData.address,
+          });
+          console.log('Đã cập nhật thông tin User');
+        }
+        // Cập nhật thông tin shipper
+        else if (formData.roleName === 'Shipper' && formData.idShipper) {
+          await apiUpdateShipper(formData.idShipper, {
+            FullName: formData.fullName,
+            Phone: formData.phone,
+          });
+          console.log('Đã cập nhật thông tin Shipper');
+        }
+        // Cập nhật trạng thái Account (Active / Inactive)
+        if (formData.idAccount && formData.status != originalData.status) {
+          await apiUpdateAccountStatus(formData.idAccount, formData.status);
+          console.log('Đã cập nhật trạng thái Account');
+        }
+        alert('✅ Cập nhật tài khoản thành công!');
+        localStorage.setItem('activeTab', activeTab);
+        window.location.reload();
       } else {
-        console.log('Thêm tài khoản mới:', formData);
+        console.log('🟢 Thêm tài khoản mới:', formData);
 
+        // Gửi yêu cầu đăng ký user mới
         const payload: RegisterRequest = {
           Email: formData.email,
           Password: formData.password,
@@ -146,18 +197,26 @@ export default function AccountsPage() {
           Phone: formData.phone,
           Address: formData.address,
         };
+        console.log(' 🚀 Payload đăng ký:', payload);
 
-        const newUser = await apiRegister(payload);
-        console.log('🟢 Đăng ký thành công:', newUser);
+        if (activeTab === 'customers') {
+          const newUser = await apiRegister(payload);
+          console.log('🧍 Đăng ký User thành công:', newUser);
+        } else if (activeTab === 'shippers') {
+          const newShipper = await apiRegisterShipper(payload);
+          console.log('🚚 Đăng ký Shipper thành công:', newShipper);
+        }
 
-        alert('Thêm tài khoản thành công!');
+        alert('✅ Thêm tài khoản thành công!');
         window.location.reload();
       }
 
-      // reset form
+      // Reset form sau khi hoàn tất
       setFormData({
         idAccount: '',
         idUser: '',
+        idShipper: '',
+        roleName: '',
         fullName: '',
         password: '',
         email: '',
@@ -165,19 +224,22 @@ export default function AccountsPage() {
         address: '',
         status: 'Active',
       });
+
       setIsEditing(false);
     } catch (error) {
-      console.error('🔴 Lỗi khi thêm tài khoản:', error);
-      alert('Thêm tài khoản thất bại!');
+      console.error('Lỗi khi thêm/cập nhật tài khoản:', error);
+      alert('Thao tác thất bại!');
     }
   };
 
   const handleEdit = (item: any) => {
-    console.log('🟡 handleEdit() được gọi với item:', item);
+    console.log(' handleEdit() được gọi với item:', item);
 
     const newData = {
-      idAccount: item.AccountID ?? '',
-      idUser: item.UserID ?? '',
+      idAccount: item.id ?? '', // sửa lại
+      idUser: item.userId ?? '', // sửa lại
+      idShipper: item.shipperId ?? '',
+      roleName: item.roleName ?? '',
       fullName: item.name ?? '',
       password: item.password ?? '',
       email: item.email ?? '',
@@ -189,16 +251,7 @@ export default function AccountsPage() {
     setFormData(newData);
     setOriginalData(newData);
 
-    console.log('🟢 Đã gọi setFormData() với:', {
-      idAccount: item.AccountID ?? '',
-      idUser: item.UserID ?? '',
-      fullName: item.name ?? '',
-      password: item.password ?? '',
-      email: item.email ?? '',
-      phone: item.phone ?? '',
-      address: item.address ?? '',
-      status: item.status ?? 'Active',
-    });
+    console.log('🟢 setFormData với:', newData);
 
     setIsEditing(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -208,7 +261,7 @@ export default function AccountsPage() {
     return (
       <button
         onClick={() => {
-          console.log('🟢 Nút SỬA được bấm cho account:', account);
+          console.log('Nút SỬA được bấm cho account:', account);
           onEdit(account);
         }}
         className='bg-black hover:bg-gray-800 text-white px-3 py-1 rounded'
@@ -217,8 +270,29 @@ export default function AccountsPage() {
       </button>
     );
   };
+  // ---------------------------PHÂN TRANG-------------------------------------------
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5;
 
-  // ----------------------------------------------------------------------
+  const paginateData = <T,>(data: T[]) => {
+    const start = (currentPage - 1) * itemsPerPage;
+    const end = start + itemsPerPage;
+    return data.slice(start, end);
+  };
+
+  const totalPages =
+    activeTab === 'customers'
+      ? Math.ceil(filteredCustomers.length / itemsPerPage)
+      : Math.ceil(filteredShippers.length / itemsPerPage);
+
+  useEffect(() => {
+    const tableElement = document.querySelector('table');
+    if (tableElement) {
+      tableElement.scrollIntoView({ behavior: 'instant', block: 'start' });
+    }
+  }, [currentPage]);
+
+  // ----------------------------------------------------------------------------------
 
   return (
     <div className='p-8 space-y-6'>
@@ -232,7 +306,11 @@ export default function AccountsPage() {
       {/* Tabs */}
       <div className='flex gap-4 border-b border-border'>
         <button
-          onClick={() => setActiveTab('customers')}
+          onClick={() => {
+            setActiveTab('customers');
+            localStorage.setItem('activeTab', 'customers');
+            handleCancel();
+          }}
           className={`px-6 py-3 font-medium border-b-2 transition-colors ${
             activeTab === 'customers'
               ? 'border-primary text-primary'
@@ -242,7 +320,10 @@ export default function AccountsPage() {
           Khách hàng
         </button>
         <button
-          onClick={() => setActiveTab('shippers')}
+          onClick={() => {
+            setActiveTab('shippers'), handleCancel();
+            localStorage.setItem('activeTab', 'shippers');
+          }}
           className={`px-6 py-3 font-medium border-b-2 transition-colors ${
             activeTab === 'shippers'
               ? 'border-primary text-primary'
@@ -407,12 +488,12 @@ export default function AccountsPage() {
                 : 'bg-black hover:bg-gray-800' // ✅ thêm mới -> màu đen
             }`}
           >
-            {isEditing ? 'Cập nhật' : 'Thêm tài khoản'}
+            {isEditing ? 'Cập nhật' : 'Thêm'}
           </Button>
 
           <Button
             onClick={handleCancel}
-            className='min-w-[150px] px-6 py-2 rounded-md 
+            className='min-w-[150px] px-6 py-2 rounded-sm 
                bg-white text-black border border-black 
                hover:bg-gray-100 transition-colors font-medium'
           >
@@ -425,73 +506,104 @@ export default function AccountsPage() {
       {activeTab === 'customers' && (
         <Table
           columns={customerColumns}
-          data={filteredCustomers
-            .filter((c) => c.RoleName == 'User')
-            .map((c, index) => ({
-              index: index + 1,
-              id: c.AccountID,
-              userId: c.UserID,
-              name: c.FullName,
-              password: '********',
-              email: c.Email,
-              phone: c.Phone,
-              address: c.Address,
-              joinDate: new Date(c.CreatedAt ?? new Date()).toLocaleDateString('vi-VN'),
-              totalOrders: c.TotalOrders,
-              status: c.Status,
-              actions: (
-                <EditButton
-                  account={{
-                    id: c.AccountID,
-                    userId: c.UserID,
-                    name: c.FullName,
-                    password: c.PasswordHash,
-                    address: c.Address,
-                    email: c.Email ?? '',
-                    phone: c.Phone ?? '',
-                    status: c.Status ?? '',
-                  }}
-                  onEdit={handleEdit}
-                />
-              ),
-            }))}
+          data={paginateData(
+            filteredCustomers
+              .filter((c) => c.RoleName == 'User')
+              .map((c, index) => ({
+                index: index + 1,
+                id: c.AccountID,
+                userId: c.UserID,
+                name: c.FullName,
+                password: '********',
+                email: c.Email,
+                phone: c.Phone,
+                address: c.Address,
+                joinDate: new Date(c.CreatedAt ?? new Date()).toLocaleDateString('vi-VN'),
+                totalOrders: c.TotalOrders,
+                status: c.Status,
+                actions: (
+                  <EditButton
+                    account={{
+                      id: c.AccountID,
+                      userId: c.UserID,
+                      shipperId: '',
+                      roleName: c.RoleName,
+                      name: c.FullName,
+                      password: c.PasswordHash,
+                      address: c.Address,
+                      email: c.Email ?? '',
+                      phone: c.Phone ?? '',
+                      status: c.Status ?? '',
+                    }}
+                    onEdit={handleEdit}
+                  />
+                ),
+              })),
+          )}
         />
       )}
 
       {activeTab === 'shippers' && (
         <Table
           columns={shipperColumns}
-          data={filteredShippers
-            .filter((c) => c.RoleName == 'Shipper')
-            .map((s, index) => ({
-              index: index + 1,
-              id: s.AccountID,
-              shipperId: s.ShipperID,
-              name: s.FullName,
-              password: '********',
-              email: s.Email,
-              phone: s.Phone,
-              joinDate: new Date(s.CreatedAt ?? new Date()).toLocaleDateString('vi-VN'),
-              totalDeliveries: s.TotalDeliveries,
-              status: s.Status,
-              actions: (
-                <EditButton
-                  account={{
-                    id: s.AccountID,
-                    shipperId: s.ShipperID,
-                    name: s.FullName,
-                    password: s.PasswordHash,
-                    address: s.Address,
-                    email: s.Email,
-                    phone: s.Phone,
-                    status: s.Status,
-                  }}
-                  onEdit={handleEdit}
-                />
-              ),
-            }))}
+          data={paginateData(
+            filteredShippers
+              .filter((c) => c.RoleName == 'Shipper')
+              .map((s, index) => ({
+                index: index + 1,
+                id: s.AccountID,
+                shipperId: s.ShipperID,
+                name: s.FullName,
+                password: '********',
+                email: s.Email,
+                phone: s.Phone,
+                joinDate: new Date(s.CreatedAt ?? new Date()).toLocaleDateString('vi-VN'),
+                totalDeliveries: s.TotalDeliveries,
+                status: s.Status,
+                actions: (
+                  <EditButton
+                    account={{
+                      id: s.AccountID,
+                      shipperId: s.ShipperID,
+                      userId: '',
+                      roleName: 'Shipper',
+                      name: s.FullName,
+                      password: s.PasswordHash,
+                      address: s.Address,
+                      email: s.Email,
+                      phone: s.Phone,
+                      status: s.Status,
+                    }}
+                    onEdit={handleEdit}
+                  />
+                ),
+              })),
+          )}
         />
       )}
+
+      {/* Phân trang */}
+      <div className='flex justify-center items-center gap-4 mt-6'>
+        <button
+          className='px-4 py-2 bg-gray-200 rounded disabled:opacity-50'
+          onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+          disabled={currentPage === 1}
+        >
+          ← Trang trước
+        </button>
+
+        <span className='text-sm text-foreground-muted'>
+          Trang {currentPage} / {totalPages || 1}
+        </span>
+
+        <button
+          className='px-4 py-2 bg-gray-200 rounded disabled:opacity-50'
+          onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+          disabled={currentPage === totalPages || totalPages === 0}
+        >
+          Trang sau →
+        </button>
+      </div>
     </div>
   );
 }
