@@ -23,12 +23,12 @@ export type User = {
 };
 
 export async function apiRegister(data: RegisterRequest): Promise<User> {
-  const res = await apiClient.post('/auth/register', data);
+  const res = await apiClient.post('/api/auth/register', data);
   return res.data as User;
 }
 
 export async function apiLogin(payload: LoginRequest): Promise<TokenResponse> {
-  const res = await apiClient.post('/auth/login', payload);
+  const res = await apiClient.post('/api/auth/login', payload);
   return res.data as TokenResponse;
 }
 
@@ -54,7 +54,7 @@ export async function apiRefreshToken(refreshToken: string): Promise<TokenRespon
 }
 
 export async function apiMe(): Promise<User> {
-  const res = await apiClient.get('/auth/me');
+  const res = await apiClient.get('/api/auth/me');
   return res.data as User;
 }
 

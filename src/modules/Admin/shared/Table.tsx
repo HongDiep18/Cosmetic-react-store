@@ -6,16 +6,9 @@ interface Column {
 interface TableProps<T extends Record<string, unknown>> {
   columns: Column[];
   data: T[];
-  onView?: (row: T) => void;
-  onEdit?: (row: T) => void;
 }
 
-export default function Table<T extends Record<string, unknown>>({
-  columns,
-  data,
-  onView,
-  onEdit,
-}: TableProps<T>) {
+export default function Table<T extends Record<string, unknown>>({ columns, data }: TableProps<T>) {
   const getStatusColor = (status: string) => {
     if (status.includes('Đã giao') || status.includes('Hoạt động') || status.includes('Đã duyệt')) {
       return 'bg-success/20 text-success';
@@ -88,18 +81,18 @@ export default function Table<T extends Record<string, unknown>>({
                 ))}
                 <td className='py-4 px-6 text-sm'>
                   <div className='flex gap-2'>
-                    <button
-                      onClick={() => onView?.(row as T)}
-                      className='text-primary hover:text-primary-light transition-colors'
-                    >
-                      Xem
-                    </button>
-                    <button
-                      onClick={() => onEdit?.(row as T)}
-                      className='text-primary hover:text-primary-light transition-colors'
-                    >
-                      Sửa
-                    </button>
+                    {row.actions ? (
+                      (row.actions as React.ReactNode)
+                    ) : (
+                      <>
+                        <button className='text-primary hover:text-primary-light transition-colors'>
+                          Xem
+                        </button>
+                        <button className='text-primary hover:text-primary-light transition-colors'>
+                          Sửa
+                        </button>
+                      </>
+                    )}
                   </div>
                 </td>
               </tr>
