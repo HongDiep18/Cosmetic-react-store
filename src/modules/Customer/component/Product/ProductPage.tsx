@@ -16,7 +16,7 @@ export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 5;
+  const itemsPerPage = 6;
 
   const [searchParams] = useSearchParams();
   const searchTerm = (searchParams.get('q') || '').trim().toLowerCase();
@@ -31,10 +31,16 @@ export default function ProductsPage() {
     const fetchProduct = async () => {
       try {
         setLoading(true);
+        console.log('🔄 ProductPage: Starting to fetch products...');
         const list = await getProducts();
+        console.log(`✅ ProductPage: Loaded ${list.length} products`);
         setProducts(list);
+
+        if (list.length === 0) {
+          console.warn('⚠️ ProductPage: No products found. Check API response or database.');
+        }
       } catch (err) {
-        console.log('Lỗi khi tải sản phẩm', err);
+        console.error('❌ ProductPage: Lỗi khi tải sản phẩm', err);
       } finally {
         setLoading(false);
       }
@@ -45,13 +51,15 @@ export default function ProductsPage() {
   const filteredProducts = useMemo(() => {
     return products.filter((product) => {
       const categoryMatch =
-        filters.categories.length === 0 || filters.categories.includes(product.CategoryName);
-      const brandMatch = filters.brands.length === 0 || filters.brands.includes(product.Brand);
+        filters.categories.length === 0 ||
+        (product.CategoryName && filters.categories.includes(product.CategoryName));
+      const brandMatch =
+        filters.brands.length === 0 || (product.Brand && filters.brands.includes(product.Brand));
       const priceMatch =
         product.Price >= filters.priceRange[0] && product.Price <= filters.priceRange[1];
 
-      const text = `${product.ProductName} ${product.Description ?? ''} ${product.Brand} ${
-        product.CategoryName
+      const text = `${product.ProductName} ${product.Description ?? ''} ${product.Brand ?? ''} ${
+        product.CategoryName ?? ''
       }`.toLowerCase();
       const searchMatch = searchTerm === '' || text.includes(searchTerm);
 
@@ -70,7 +78,7 @@ export default function ProductsPage() {
       case 'newest':
         return productsCopy.sort((a, b) => (b.IsNew ? 1 : 0) - (a.IsNew ? 1 : 0));
       case 'rating':
-        return productsCopy.sort((a, b) => b.Rating - a.Rating);
+        return productsCopy.sort((a, b) => (b.Rating ?? 0) - (a.Rating ?? 0));
       default:
         return productsCopy;
     }

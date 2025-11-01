@@ -3,19 +3,19 @@ import { ShipmentStatus } from '~/types/shipment';
 export interface Product {
   ProductID: string;
   ProductName: string;
+  Brand?: string | null;
   Description: string;
   Price: number;
-  OriginalPrice?: number;
-  Image: string;
-  CategoryID: string;
-  CategoryName: string;
-  Brand: string;
+  OriginalPrice?: number | null;
   Stock: number;
-  Rating: number;
-  ReviewCount: number;
+  Status: string; // Có thể là 'Active', 'Available', 'OutOfStock', 'Discontinued'
+  Image: string | null;
+  CategoryID: string;
+  CategoryName: string | null;
+  Rating?: number;
+  ReviewCount?: number;
   IsFeatured?: boolean;
   IsNew?: boolean;
-  Status: 'Available' | 'OutOfStock' | 'Discontinued';
   CreatedAt: string;
   UpdatedAt: string;
 }

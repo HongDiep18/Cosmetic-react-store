@@ -16,12 +16,18 @@ export function ProductCard({ product }: ProductCardProps) {
     <div className='group overflow-hidden transition-all hover:shadow-lg border rounded-lg bg-white'>
       <Link to={`/products/${product.ProductID}`}>
         <div className='relative aspect-square overflow-hidden bg-gray-100'>
-          <img
-            src={product.Image || ''}
-            alt={product.ProductName}
-            className='w-full h-full object-cover transition-transform group-hover:scale-105'
-            loading='lazy'
-          />
+          {product.Image ? (
+            <img
+              src={product.Image}
+              alt={product.ProductName}
+              className='w-full h-full object-cover transition-transform group-hover:scale-105'
+              loading='lazy'
+            />
+          ) : (
+            <div className='w-full h-full flex items-center justify-center bg-gray-200 text-gray-400'>
+              <span>Không có ảnh</span>
+            </div>
+          )}
           {product.IsNew && (
             <span className='absolute top-2 left-2 bg-pink-600 text-white text-xs px-2 py-0.5 rounded'>
               Mới
