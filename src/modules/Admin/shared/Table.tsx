@@ -6,9 +6,16 @@ interface Column {
 interface TableProps<T extends Record<string, unknown>> {
   columns: Column[];
   data: T[];
+  onView?: (row: T) => void;
+  onEdit?: (row: T) => void;
 }
 
-export default function Table<T extends Record<string, unknown>>({ columns, data }: TableProps<T>) {
+export default function Table<T extends Record<string, unknown>>({
+  columns,
+  data,
+  onView,
+  onEdit,
+}: TableProps<T>) {
   const getStatusColor = (status: string) => {
     if (status.includes('Đã giao') || status.includes('Hoạt động') || status.includes('Đã duyệt')) {
       return 'bg-success/20 text-success';
