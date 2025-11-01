@@ -3,7 +3,7 @@ import { ProductCard } from './ProductCard';
 import { ProductFilters, type FilterState } from './ProductFilter';
 import { useSearchParams } from 'react-router-dom';
 import { Product } from '~/types/product';
-import { getProducts } from '~/modules/Customer/api/products.api';
+
 export default function ProductsPage() {
   const [filters, setFilters] = useState<FilterState>({
     categories: [],
@@ -31,8 +31,12 @@ export default function ProductsPage() {
     const fetchProduct = async () => {
       try {
         setLoading(true);
-        const list = await getProducts();
-        setProducts(list);
+        const res = await fetch('http://localhost:8080/api/v1/products/');
+        if (!res.ok) {
+          throw new Error(`Http error! Status: ${res.status}`);
+        }
+        const data = await res.json();
+        setProducts(data);
       } catch (err) {
         console.log('Lỗi khi tải sản phẩm', err);
       } finally {

@@ -1,5 +1,3 @@
-import { ShipmentStatus } from '~/types/shipment';
-
 export interface Product {
   ProductID: string;
   ProductName: string;
@@ -47,8 +45,8 @@ export interface Order {
     Address: string;
   };
   PaymentMethod: string;
-  Status: ShipmentStatus;
-  DeliveryStatus: ShipmentStatus;
+  Status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
+  DeliveryStatus: 'preparing' | 'in_transit' | 'delivered';
   CreatedAt: string;
 }
 

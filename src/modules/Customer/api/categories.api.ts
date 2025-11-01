@@ -14,7 +14,7 @@ export interface CategoryResponse {
  */
 export const fetchCategories = async (): Promise<Category[]> => {
   try {
-    const response = await apiClient.get<CategoryResponse[]>('/api/categories');
+    const response = await apiClient.get<CategoryResponse[]>('/api/v1/categories');
     return response.data;
   } catch (error) {
     console.error('Error fetching categories:', error);
@@ -27,7 +27,7 @@ export const fetchCategories = async (): Promise<Category[]> => {
  */
 export const fetchCategoryById = async (categoryId: string): Promise<Category> => {
   try {
-    const response = await apiClient.get<CategoryResponse>(`/api/categories/${categoryId}`);
+    const response = await apiClient.get<CategoryResponse>(`/api/v1/categories/${categoryId}`);
     return response.data;
   } catch (error) {
     console.error(`Error fetching category ${categoryId}:`, error);

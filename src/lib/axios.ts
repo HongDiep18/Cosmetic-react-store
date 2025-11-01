@@ -6,7 +6,7 @@ console.log('🔍 VITE_API_BASE_URL:', (import.meta as any).env?.VITE_API_BASE_U
 const resolvedBaseURL =
   (import.meta as any).env?.VITE_API_BASE_URL ||
   // (typeof window !== 'undefined' ? window.location.origin : undefined) ||
-  'http://localhost:8000';
+  'http://localhost:8000/api';
 
 const apiClient = axios.create({
   baseURL: resolvedBaseURL,

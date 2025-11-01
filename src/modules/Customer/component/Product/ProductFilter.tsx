@@ -1,7 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { cosmeticBrands } from '~/data/categories';
 import { useCategories } from '~/modules/Customer/hooks/useCategories';
-import { fetchCategories } from '~/modules/Customer/api/categories.api';
 
 interface ProductFiltersProps {
   onFilterChange: (filters: FilterState) => void;
@@ -18,13 +17,6 @@ export function ProductFilters({ onFilterChange }: ProductFiltersProps) {
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 3000000]);
-
-  const uniqueBrands = useMemo(() => {
-    const normalized = cosmeticBrands
-      .map((b) => (typeof b === 'string' ? b.trim() : b))
-      .filter(Boolean);
-    return Array.from(new Set(normalized));
-  }, []);
 
   const handleCategoryChange = (category: string, checked: boolean) => {
     const newCategories = checked
@@ -97,7 +89,7 @@ export function ProductFilters({ onFilterChange }: ProductFiltersProps) {
       <div className='space-y-3'>
         <h4 className='font-medium'>Thương hiệu</h4>
         <div className='space-y-2 max-h-48 overflow-y-auto'>
-          {uniqueBrands.map((brand) => (
+          {cosmeticBrands.map((brand) => (
             <label key={brand} className='flex items-center gap-2 text-sm'>
               <input
                 type='checkbox'

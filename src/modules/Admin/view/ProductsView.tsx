@@ -1,77 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Input from '../shared/Input';
 import Button from '../shared/Button';
 import Table from '../shared/Table';
+
+import { adminProducts } from '~/data/mockData';
 import type { AdminProduct } from '~/types/admin';
-import { Category } from '~/data/categories';
 
 export default function ProductsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
 
-  const [products, setProducts] = useState<AdminProduct[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  // Fetch products on component mount
-  useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        setLoading(true);
-        const response = await fetch('http://localhost:8080/api/v1/products/');
-        if (!response.ok) {
-          throw new Error(`HTTP error! Status: ${response.status}`);
-        }
-        const data = await response.json();
-
-        // Transform API data to AdminProduct format and sort by ProductID numerically
-        const formattedProducts: AdminProduct[] = data
-          .map((p: any) => ({
-            id: p.ProductID,
-            name: p.ProductName,
-            category: p.CategoryName,
-            price: `₫${p.Price.toLocaleString()}`,
-            stock: p.Stock,
-            status: p.Stock > 10 ? 'Có sẵn' : p.Stock > 0 ? 'Sắp hết' : 'Hết hàng',
-            rating: `${p.Rating}⭐`,
-          }))
-          .sort((a: AdminProduct, b: AdminProduct) => {
-            // Extract numeric values from IDs and compare
-            const numA = parseInt(a.id.replace(/\D/g, ''));
-            const numB = parseInt(b.id.replace(/\D/g, ''));
-            return numA - numB;
-          });
-
-        setProducts(formattedProducts);
-      } catch (error) {
-        console.error('Error fetching products:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchProducts();
-  }, []);
-
-  // Fetch categories
-  const [categories, setCategories] = useState<Category[]>([]);
-
-  useEffect(() => {
-    const fetchCategories = async () => {
-      try {
-        const response = await fetch('http://localhost:8080/api/v1/categories/');
-        if (!response.ok) {
-          throw new Error(`HTTP error! Status: ${response.status}`);
-        }
-        const data = await response.json();
-        setCategories(data);
-      } catch (error) {
-        console.error('Error fetching categories:', error);
-      }
-    };
-
-    fetchCategories();
-  }, []);
+  const products: AdminProduct[] = adminProducts;
 
   const stats = {
     total: products.length,
@@ -102,15 +42,6 @@ export default function ProductsPage() {
     { key: 'rating', label: 'Đánh giá' },
     { key: 'status', label: 'Trạng thái' },
   ];
-
-  // Hiển thị loading
-  if (loading) {
-    return (
-      <div className='flex items-center justify-center h-screen'>
-        <p className='text-gray-600 text-lg'>Đang tải sản phẩm...</p>
-      </div>
-    );
-  }
 
   return (
     <div className='p-8 space-y-6'>
@@ -163,11 +94,9 @@ export default function ProductsPage() {
             className='px-4 py-2 bg-surface-light border border-border rounded text-foreground focus:outline-none focus:border-primary'
           >
             <option value='all'>Tất cả danh mục</option>
-            {categories.map((category: Category) => (
-              <option key={category.CategoryID} value={category.CategoryName}>
-                {category.CategoryName}
-              </option>
-            ))}
+            <option value='Skincare'>Skincare</option>
+            <option value='Makeup'>Makeup</option>
+            <option value='Haircare'>Haircare</option>
           </select>
           <select
             value={statusFilter}
