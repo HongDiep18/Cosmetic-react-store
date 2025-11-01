@@ -8,19 +8,30 @@ export default function HomeView() {
   const [mockProducts, setMockProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string>('');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const itemsPerPage = 6;
 
   useEffect(() => {
     const fetchProducts = async () => {
       try {
         setLoading(true);
         setErrorMsg('');
+        console.log('🔄 HomeView: Fetching featured products...');
         const allProducts = await getProducts();
-        // Nếu không có Status, hiển thị tất cả; nếu có thì ưu tiên 'Available'
-        const availableProducts = Array.isArray(allProducts)
-          ? allProducts.filter((p: any) => (p?.Status ? p.Status === 'Available' : true))
+        // Chỉ lấy các sản phẩm có Status = "Active" và IsFeatured = true
+        const featuredProducts = Array.isArray(allProducts)
+          ? allProducts.filter((p: Product) => p?.Status === 'Active' && p?.IsFeatured === true)
           : [];
-        setMockProducts(availableProducts);
+        console.log(
+          `✅ HomeView: Loaded ${featuredProducts.length} featured products (Active + Featured)`,
+        );
+        setMockProducts(featuredProducts);
+
+        if (featuredProducts.length === 0) {
+          console.warn('⚠️ HomeView: No featured products found');
+        }
       } catch (error) {
+        console.error('❌ HomeView: Error fetching products', error);
         setMockProducts([]);
         setErrorMsg('Không thể tải sản phẩm. Vui lòng thử lại.');
       } finally {
@@ -73,39 +84,102 @@ export default function HomeView() {
           <p className='text-gray-600'>Sản phẩm được yêu thích và bán chạy.</p>
         </div>
 
-        <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6'>
-          {mockProducts.slice(0, 6).map((p) => (
-            <div
-              key={p.ProductID}
-              className='border rounded-lg overflow-hidden bg-white hover:shadow-md transition-shadow'
-            >
-              <div className='aspect-square bg-gray-100'>
-                <img
-                  src={p.Image || ''}
-                  alt={p.ProductName}
-                  className='w-full h-full object-cover'
-                  loading='lazy'
-                />
-              </div>
-              <div className='p-4 space-y-2'>
-                <h3 className='font-semibold line-clamp-2'>{p.ProductName}</h3>
-                <div className='flex items-baseline gap-2'>
-                  <span className='text-lg font-bold text-pink-700'>
-                    {p.Price.toLocaleString('vi-VN')}₫
-                  </span>
-                  {p.OriginalPrice && (
-                    <span className='text-sm text-gray-500 line-through'>
-                      {p.OriginalPrice.toLocaleString('vi-VN')}₫
-                    </span>
-                  )}
-                </div>
-                <button className='mt-2 w-full px-3 py-2 text-sm rounded-md bg-gray-900 text-white hover:bg-gray-800'>
-                  Thêm vào giỏ
+        {mockProducts.length > 0 ? (
+          <>
+            <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6'>
+              {mockProducts
+                .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+                .map((p) => (
+                  <div
+                    key={p.ProductID}
+                    className='border rounded-lg overflow-hidden bg-white hover:shadow-md transition-shadow'
+                  >
+                    <div className='aspect-square bg-gray-100 relative'>
+                      {p.Image ? (
+                        <img
+                          src={p.Image}
+                          alt={p.ProductName}
+                          className='w-full h-full object-cover'
+                          loading='lazy'
+                        />
+                      ) : (
+                        <div className='w-full h-full flex items-center justify-center bg-gray-200 text-gray-400'>
+                          <span>Không có ảnh</span>
+                        </div>
+                      )}
+                      {p.IsFeatured && (
+                        <span className='absolute top-2 left-2 bg-pink-600 text-white text-xs px-2 py-0.5 rounded'>
+                          Nổi bật
+                        </span>
+                      )}
+                    </div>
+                    <div className='p-4 space-y-2'>
+                      <h3 className='font-semibold line-clamp-2'>{p.ProductName}</h3>
+                      <div className='flex items-baseline gap-2'>
+                        <span className='text-lg font-bold text-pink-700'>
+                          {p.Price.toLocaleString('vi-VN')}₫
+                        </span>
+                        {p.OriginalPrice && (
+                          <span className='text-sm text-gray-500 line-through'>
+                            {p.OriginalPrice.toLocaleString('vi-VN')}₫
+                          </span>
+                        )}
+                      </div>
+                      <button className='mt-2 w-full px-3 py-2 text-sm rounded-md bg-gray-900 text-white hover:bg-gray-800'>
+                        Thêm vào giỏ
+                      </button>
+                    </div>
+                  </div>
+                ))}
+            </div>
+
+            {/* Pagination */}
+            {Math.ceil(mockProducts.length / itemsPerPage) > 1 && (
+              <div className='mt-8 flex justify-center gap-2'>
+                <button
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className='px-4 py-2 border rounded-md bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed'
+                >
+                  Trước
+                </button>
+                {Array.from(
+                  { length: Math.ceil(mockProducts.length / itemsPerPage) },
+                  (_, i) => i + 1,
+                ).map((page) => (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`px-4 py-2 border rounded-md ${
+                      currentPage === page
+                        ? 'bg-pink-600 text-white border-pink-600'
+                        : 'bg-white hover:bg-gray-50'
+                    }`}
+                  >
+                    {page}
+                  </button>
+                ))}
+                <button
+                  onClick={() =>
+                    setCurrentPage((p) =>
+                      Math.min(Math.ceil(mockProducts.length / itemsPerPage), p + 1),
+                    )
+                  }
+                  disabled={currentPage >= Math.ceil(mockProducts.length / itemsPerPage)}
+                  className='px-4 py-2 border rounded-md bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed'
+                >
+                  Sau
                 </button>
               </div>
-            </div>
-          ))}
-        </div>
+            )}
+          </>
+        ) : (
+          <div className='text-center py-12'>
+            <p className='text-gray-600'>
+              {loading ? 'Đang tải sản phẩm nổi bật...' : 'Hiện tại chưa có sản phẩm nổi bật nào.'}
+            </p>
+          </div>
+        )}
       </section>
     </>
   );

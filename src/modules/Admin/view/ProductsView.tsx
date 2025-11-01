@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
+import { Modal, message, Pagination, Drawer, Button as AntButton } from 'antd';
+import { EditOutlined, EyeOutlined, StopOutlined } from '@ant-design/icons';
+import apiClient from '~/lib/axios';
 import Input from '../shared/Input';
 import Button from '../shared/Button';
 import Table from '../shared/Table';
+import ProductForm from '../Products/InlineProductForm';
 import type { AdminProduct } from '~/types/admin';
 import { Category } from '~/data/categories';
 
@@ -12,39 +16,314 @@ export default function ProductsPage() {
 
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isModalVisible, setIsModalVisible] = useState(false);
+  const [isViewModalVisible, setIsViewModalVisible] = useState(false);
+  const [viewingProduct, setViewingProduct] = useState<AdminProduct | null>(null);
+  const [editingProduct, setEditingProduct] = useState<AdminProduct | null>(null);
+  const [modalMode, setModalMode] = useState<'add' | 'edit'>('add');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const handleAdd = () => {
+    setModalMode('add');
+    setEditingProduct(null);
+    setIsModalVisible(true);
+  };
+
+  const handleView = (product: AdminProduct) => {
+    setViewingProduct(product);
+    setIsViewModalVisible(true);
+  };
+
+  const handleEdit = (product: AdminProduct) => {
+    // Tìm product gốc từ allProductsRaw để lấy đầy đủ dữ liệu
+    const rawProduct = allProductsRaw.find(
+      (p: any) => String(p.ProductID || p._id || p.id) === String(product.id),
+    );
+
+    if (rawProduct) {
+      // Map từ raw product sang format mà form cần
+      const formData = {
+        id: String(rawProduct.ProductID || rawProduct._id || rawProduct.id),
+        ProductName: rawProduct.ProductName || rawProduct.name || '',
+        CategoryID: rawProduct.CategoryID || rawProduct.categoryId || '',
+        Price: Number(rawProduct.Price || rawProduct.price || 0),
+        Stock: Number(rawProduct.Stock || rawProduct.stock || rawProduct.quantity || 0),
+        Description: rawProduct.Description || rawProduct.description || '',
+        ImageURL:
+          rawProduct.Image || rawProduct.ImageURL || rawProduct.image || rawProduct.imageUrl || '',
+        Status: rawProduct.Status || rawProduct.status || 'Available',
+      };
+      setEditingProduct(formData as any);
+    } else {
+      // Fallback: nếu không tìm thấy, map từ AdminProduct
+      const formData = {
+        id: product.id,
+        ProductName: product.name || '',
+        Price: parseFloat(product.price?.replace(/[₫,]/g, '') || '0'),
+        Stock: product.stock || 0,
+        Description: '',
+        ImageURL: '',
+      };
+      setEditingProduct(formData as any);
+    }
+
+    setModalMode('edit');
+    setIsModalVisible(true);
+  };
+
+  const handleDelete = async (product: AdminProduct) => {
+    try {
+      // Tìm raw product data để lấy ProductID chính xác
+      const rawProduct = allProductsRaw.find(
+        (p: any) =>
+          p.ProductID === product.id || p._id === product.id || String(p.id) === String(product.id),
+      );
+
+      const productIdToUse = rawProduct?.ProductID || rawProduct?._id || product.id;
+
+      console.log('🔄 Vô hiệu hóa sản phẩm:', {
+        adminProductId: product.id,
+        rawProductId: rawProduct?.ProductID,
+        rawProduct_id: rawProduct?._id,
+        usingProductId: productIdToUse,
+        rawProduct: rawProduct,
+      });
+
+      const patchResponse = await apiClient.patch(`/api/products/${productIdToUse}`, {
+        Status: 'Discontinued',
+      });
+      console.log('✅ Response:', patchResponse.data);
+      message.success('Sản phẩm đã được vô hiệu hóa');
+      // Refresh danh sách sản phẩm - load tất cả
+      const firstPage = await apiClient.get('/api/products?limit=100&page=1');
+      const responseData = firstPage.data;
+      let productList: any[] = [];
+      let totalPages = 1;
+
+      if (Array.isArray(responseData)) {
+        productList = responseData;
+      } else if (responseData?.data && Array.isArray(responseData.data)) {
+        productList = responseData.data;
+        totalPages = responseData.totalPages || 1;
+      } else if (responseData?.items && Array.isArray(responseData.items)) {
+        productList = responseData.items;
+      }
+
+      if (totalPages > 1) {
+        for (let p = 2; p <= totalPages; p++) {
+          const resp = await apiClient.get(`/api/products?limit=100&page=${p}`);
+          const respData = resp.data;
+          if (Array.isArray(respData)) {
+            productList.push(...respData);
+          } else if (respData?.data && Array.isArray(respData.data)) {
+            productList.push(...respData.data);
+          } else if (respData?.items && Array.isArray(respData.items)) {
+            productList.push(...respData.items);
+          }
+        }
+      }
+
+      setAllProductsRaw(productList);
+      const formattedProducts = formatProducts(productList);
+      setProducts(formattedProducts);
+    } catch (error: any) {
+      console.error('❌ Error vô hiệu hóa sản phẩm:', error);
+      console.error('Error details:', {
+        message: error?.message,
+        response: error?.response?.data,
+        status: error?.response?.status,
+        statusText: error?.response?.statusText,
+        url: error?.config?.url,
+        productId: product.id,
+      });
+      const errorMessage =
+        error?.response?.data?.detail || error?.message || 'Không thể vô hiệu hóa sản phẩm';
+      message.error(`Không thể vô hiệu hóa sản phẩm: ${errorMessage}`);
+    }
+  };
+
+  const handleSubmit = async (values: any) => {
+    try {
+      // Transform the data to match backend schema
+      const productData = {
+        ProductName: values.ProductName,
+        Description: values.Description || '',
+        Price: Number(values.Price),
+        Stock: Number(values.Stock),
+        Status: 'Available',
+        Image: values.ImageURL,
+        CategoryID: values.CategoryID,
+        CategoryName: categories.find((c) => c.CategoryID === values.CategoryID)?.CategoryName,
+      };
+
+      console.log('Submitting product data:', productData); // For debugging
+
+      if (modalMode === 'add') {
+        await apiClient.post('/api/products', productData);
+        message.success('Thêm sản phẩm thành công');
+      } else {
+        await apiClient.patch(`/api/products/${editingProduct?.id}`, productData);
+        message.success('Cập nhật sản phẩm thành công');
+      }
+
+      setIsModalVisible(false);
+      // Refresh danh sách sản phẩm - load tất cả
+      const firstPage = await apiClient.get('/api/products?limit=100&page=1');
+      const response = firstPage.data;
+      let productList: any[] = [];
+      let totalPages = 1;
+
+      if (Array.isArray(response)) {
+        productList = response;
+      } else if (response?.data && Array.isArray(response.data)) {
+        productList = response.data;
+        totalPages = response.totalPages || 1;
+      } else if (response?.items && Array.isArray(response.items)) {
+        productList = response.items;
+      }
+
+      console.log(
+        'Refreshed products:',
+        productList.length,
+        'total:',
+        response?.total || productList.length,
+      ); // For debugging
+
+      if (totalPages > 1) {
+        for (let p = 2; p <= totalPages; p++) {
+          const resp = await apiClient.get(`/api/products?limit=100&page=${p}`);
+          const respData = resp.data;
+          if (Array.isArray(respData)) {
+            productList.push(...respData);
+          } else if (respData?.data && Array.isArray(respData.data)) {
+            productList.push(...respData.data);
+          } else if (respData?.items && Array.isArray(respData.items)) {
+            productList.push(...respData.items);
+          }
+        }
+      }
+
+      setAllProductsRaw(productList);
+      const formattedProducts = formatProducts(productList);
+      setProducts(formattedProducts);
+    } catch (error: any) {
+      console.error('Error submitting product:', error); // For debugging
+      message.error('Có lỗi xảy ra: ' + (error.response?.data?.detail || error.message));
+    }
+  };
+
+  const formatProducts = (data: any[]): AdminProduct[] => {
+    return data
+      .map((p: any) => ({
+        id: p.ProductID || p._id,
+        name: p.ProductName,
+        category: p.CategoryName,
+        price: `₫${(p.Price || 0).toLocaleString()}`,
+        stock: p.Stock || 0,
+        status:
+          p.Status === 'deactivated'
+            ? 'Vô hiệu hóa'
+            : p.Stock > 10
+            ? 'Có sẵn'
+            : p.Stock > 0
+            ? 'Sắp hết'
+            : 'Hết hàng',
+        rating: `${p.Rating || 0}⭐`,
+      }))
+      .sort((a: AdminProduct, b: AdminProduct) => {
+        const numA = parseInt(a.id.replace(/\D/g, '') || '0');
+        const numB = parseInt(b.id.replace(/\D/g, '') || '0');
+        return numA - numB;
+      });
+  };
+
+  // Store raw products for stats calculation
+  const [allProductsRaw, setAllProductsRaw] = useState<any[]>([]);
 
   // Fetch products on component mount
   useEffect(() => {
     const fetchProducts = async () => {
       try {
         setLoading(true);
-        const response = await fetch('http://localhost:8080/api/v1/products/');
-        if (!response.ok) {
-          throw new Error(`HTTP error! Status: ${response.status}`);
+        // Load tất cả sản phẩm để tính stats
+        // Backend trả về format: { data: [], total, page, limit, totalPages }
+        const firstPage = await apiClient.get('/api/products?limit=100&page=1');
+        console.log('API Response:', firstPage); // Debug
+        const response = firstPage.data;
+        console.log('Response data:', response); // Debug
+
+        // Xử lý response: có thể là object { data: [] } hoặc array trực tiếp
+        let productList: any[] = [];
+        let total = 0;
+        let totalPages = 1;
+
+        if (Array.isArray(response)) {
+          // Fallback: nếu backend chưa update, response là array
+          productList = response;
+          total = response.length;
+        } else if (response?.data && Array.isArray(response.data)) {
+          // Format mới: { data: [], total, page, limit, totalPages }
+          productList = response.data;
+          total = response.total || productList.length;
+          totalPages = response.totalPages || 1;
+        } else if (response?.items && Array.isArray(response.items)) {
+          // Format khác: { items: [] }
+          productList = response.items;
+          total = response.total || productList.length;
         }
-        const data = await response.json();
+
+        // Nếu có nhiều trang, load tất cả
+        if (totalPages > 1) {
+          const additionalRequests = [];
+          for (let p = 2; p <= totalPages; p++) {
+            additionalRequests.push(apiClient.get(`/api/products?limit=100&page=${p}`));
+          }
+          const additionalResponses = await Promise.all(additionalRequests);
+          additionalResponses.forEach((resp) => {
+            const respData = resp.data;
+            if (Array.isArray(respData)) {
+              productList.push(...respData);
+            } else if (respData?.data && Array.isArray(respData.data)) {
+              productList.push(...respData.data);
+            } else if (respData?.items && Array.isArray(respData.items)) {
+              productList.push(...respData.items);
+            }
+          });
+        }
+
+        console.log('Fetched products:', productList.length, 'total:', total); // For debugging
+        setAllProductsRaw(productList);
 
         // Transform API data to AdminProduct format and sort by ProductID numerically
-        const formattedProducts: AdminProduct[] = data
+        const formattedProducts: AdminProduct[] = productList
           .map((p: any) => ({
-            id: p.ProductID,
+            id: p.ProductID || p._id,
             name: p.ProductName,
-            category: p.CategoryName,
-            price: `₫${p.Price.toLocaleString()}`,
-            stock: p.Stock,
-            status: p.Stock > 10 ? 'Có sẵn' : p.Stock > 0 ? 'Sắp hết' : 'Hết hàng',
-            rating: `${p.Rating}⭐`,
+            category: p.CategoryName || '',
+            price: `₫${(p.Price || 0).toLocaleString()}`,
+            stock: p.Stock || 0,
+            status:
+              p.Status === 'Discontinued' || p.Status === 'deactivated'
+                ? 'Vô hiệu hóa'
+                : (p.Stock || 0) > 10
+                ? 'Có sẵn'
+                : (p.Stock || 0) > 0
+                ? 'Sắp hết'
+                : 'Hết hàng',
+            rating: `${p.Rating || 0}⭐`,
           }))
           .sort((a: AdminProduct, b: AdminProduct) => {
             // Extract numeric values from IDs and compare
-            const numA = parseInt(a.id.replace(/\D/g, ''));
-            const numB = parseInt(b.id.replace(/\D/g, ''));
+            const numA = parseInt(a.id.replace(/\D/g, '') || '0');
+            const numB = parseInt(b.id.replace(/\D/g, '') || '0');
             return numA - numB;
           });
 
         setProducts(formattedProducts);
       } catch (error) {
         console.error('Error fetching products:', error);
+        message.error('Không thể tải danh sách sản phẩm');
       } finally {
         setLoading(false);
       }
@@ -59,29 +338,49 @@ export default function ProductsPage() {
   useEffect(() => {
     const fetchCategories = async () => {
       try {
-        const response = await fetch('http://localhost:8080/api/v1/categories/');
-        if (!response.ok) {
-          throw new Error(`HTTP error! Status: ${response.status}`);
+        const response = await apiClient.get('/api/categories');
+        // Xử lý response có thể là array hoặc object có data/items
+        let categoryList: Category[] = [];
+        const data = response.data;
+
+        if (Array.isArray(data)) {
+          categoryList = data;
+        } else if (data?.data && Array.isArray(data.data)) {
+          categoryList = data.data;
+        } else if (data?.items && Array.isArray(data.items)) {
+          categoryList = data.items;
         }
-        const data = await response.json();
-        setCategories(data);
+
+        setCategories(categoryList);
       } catch (error) {
         console.error('Error fetching categories:', error);
+        message.error('Không thể tải danh sách danh mục');
       }
     };
 
     fetchCategories();
   }, []);
 
+  // Tính stats từ tất cả sản phẩm trong database (raw data)
   const stats = {
-    total: products.length,
-    available: products.filter((p) => p.status === 'Có sẵn').length,
-    lowStock: products.filter((p) => p.status === 'Sắp hết').length,
-    outOfStock: products.filter((p) => p.status === 'Hết hàng').length,
-    totalValue: products.reduce(
-      (sum, p) => sum + Number.parseInt(p.price.replace(/[₫,.]/g, '')),
-      0,
-    ),
+    total: allProductsRaw.length,
+    available: allProductsRaw.filter((p: any) => {
+      const stock = p.Stock || 0;
+      return p.Status !== 'deactivated' && stock > 10;
+    }).length,
+    lowStock: allProductsRaw.filter((p: any) => {
+      const stock = p.Stock || 0;
+      return p.Status !== 'deactivated' && stock > 0 && stock <= 10;
+    }).length,
+    outOfStock: allProductsRaw.filter((p: any) => {
+      const stock = p.Stock || 0;
+      return p.Status === 'deactivated' || stock === 0;
+    }).length,
+    totalValue: allProductsRaw.reduce((sum: number, p: any) => {
+      const price = Number(p.Price || 0);
+      const stock = Number(p.Stock || 0);
+      return sum + price * stock;
+    }, 0),
   };
 
   const filteredProducts = products.filter((product) => {
@@ -93,14 +392,84 @@ export default function ProductsPage() {
     return matchesSearch && matchesCategory && matchesStatus;
   });
 
+  // Reset về trang 1 khi filter thay đổi
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, categoryFilter, statusFilter]);
+
+  // Tính toán sản phẩm hiển thị trên trang hiện tại
+  const paginatedProducts = filteredProducts.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
+
+  const totalPages = Math.ceil(filteredProducts.length / pageSize);
+
   const columns = [
-    { key: 'id', label: 'Mã sản phẩm' },
-    { key: 'name', label: 'Tên sản phẩm' },
-    { key: 'category', label: 'Danh mục' },
-    { key: 'price', label: 'Giá' },
-    { key: 'stock', label: 'Tồn kho' },
-    { key: 'rating', label: 'Đánh giá' },
-    { key: 'status', label: 'Trạng thái' },
+    {
+      key: 'id',
+      label: 'Mã SP',
+      render: (product: AdminProduct) => (
+        <span className='truncate block max-w-[100px]' title={product.id}>
+          {product.id}
+        </span>
+      ),
+    },
+    {
+      key: 'name',
+      label: 'Tên sản phẩm',
+      render: (product: AdminProduct) => (
+        <span className='truncate block max-w-[200px]' title={product.name}>
+          {product.name}
+        </span>
+      ),
+    },
+    {
+      key: 'category',
+      label: 'Danh mục',
+      render: (product: AdminProduct) => (
+        <span className='truncate block max-w-[120px]' title={product.category}>
+          {product.category}
+        </span>
+      ),
+    },
+    {
+      key: 'price',
+      label: 'Giá',
+      render: (product: AdminProduct) => (
+        <span className='truncate block max-w-[100px]' title={product.price}>
+          {product.price}
+        </span>
+      ),
+    },
+    {
+      key: 'stock',
+      label: 'Tồn kho',
+    },
+    {
+      key: 'rating',
+      label: 'Đánh giá',
+    },
+    {
+      key: 'status',
+      label: 'Trạng thái',
+      render: (product: AdminProduct) => (
+        <div className='flex flex-col gap-1 items-start'>
+          <button
+            className={`px-2 py-1 rounded text-xs font-medium w-full text-left transition-colors ${
+              product.status === 'Có sẵn'
+                ? 'bg-green-100 text-green-800 hover:bg-green-200'
+                : product.status === 'Sắp hết'
+                ? 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200'
+                : 'bg-red-100 text-red-800 hover:bg-red-200'
+            }`}
+            title={product.status}
+          >
+            {product.status}
+          </button>
+        </div>
+      ),
+    },
   ];
 
   // Hiển thị loading
@@ -119,8 +488,104 @@ export default function ProductsPage() {
           <h1 className='text-3xl font-bold text-foreground'>Quản lý Sản phẩm</h1>
           <p className='text-foreground-muted mt-2'>Quản lý tất cả các sản phẩm mỹ phẩm</p>
         </div>
-        <Button variant='primary'>+ Thêm sản phẩm</Button>
+        <Button variant='primary' onClick={handleAdd}>
+          + Thêm sản phẩm
+        </Button>
       </div>
+
+      {/* Modal xem chi tiết */}
+      <Modal
+        title='Chi tiết sản phẩm'
+        open={isViewModalVisible}
+        onCancel={() => setIsViewModalVisible(false)}
+        footer={[
+          <AntButton key='close' onClick={() => setIsViewModalVisible(false)}>
+            Đóng
+          </AntButton>,
+          <AntButton
+            key='edit'
+            type='primary'
+            onClick={() => {
+              setIsViewModalVisible(false);
+              if (viewingProduct) {
+                handleEdit(viewingProduct);
+              }
+            }}
+          >
+            Sửa sản phẩm
+          </AntButton>,
+        ]}
+        width={800}
+      >
+        {viewingProduct && (
+          <div className='space-y-4'>
+            <div className='grid grid-cols-2 gap-4'>
+              <div>
+                <p className='text-sm text-gray-500'>Mã sản phẩm</p>
+                <p className='font-semibold'>{viewingProduct.id}</p>
+              </div>
+              <div>
+                <p className='text-sm text-gray-500'>Tên sản phẩm</p>
+                <p className='font-semibold'>{viewingProduct.name}</p>
+              </div>
+              <div>
+                <p className='text-sm text-gray-500'>Danh mục</p>
+                <p className='font-semibold'>{viewingProduct.category}</p>
+              </div>
+              <div>
+                <p className='text-sm text-gray-500'>Giá</p>
+                <p className='font-semibold text-pink-600'>{viewingProduct.price}</p>
+              </div>
+              <div>
+                <p className='text-sm text-gray-500'>Tồn kho</p>
+                <p className='font-semibold'>{viewingProduct.stock}</p>
+              </div>
+              <div>
+                <p className='text-sm text-gray-500'>Trạng thái</p>
+                <p className='font-semibold'>
+                  <span
+                    className={`px-2 py-1 rounded text-xs ${
+                      viewingProduct.status === 'Có sẵn'
+                        ? 'bg-green-100 text-green-800'
+                        : viewingProduct.status === 'Sắp hết'
+                        ? 'bg-yellow-100 text-yellow-800'
+                        : 'bg-red-100 text-red-800'
+                    }`}
+                  >
+                    {viewingProduct.status}
+                  </span>
+                </p>
+              </div>
+              <div>
+                <p className='text-sm text-gray-500'>Đánh giá</p>
+                <p className='font-semibold'>{viewingProduct.rating}</p>
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Drawer
+        title={modalMode === 'add' ? 'Thêm sản phẩm mới' : 'Chỉnh sửa sản phẩm'}
+        open={isModalVisible}
+        onClose={() => setIsModalVisible(false)}
+        width='100%'
+        placement='right'
+        styles={{
+          body: {
+            padding: '24px',
+          },
+        }}
+      >
+        <div className='max-w-4xl mx-auto'>
+          <ProductForm
+            mode={modalMode}
+            initialValues={editingProduct}
+            categories={categories}
+            onSubmit={handleSubmit}
+          />
+        </div>
+      </Drawer>
 
       <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4'>
         <div className='bg-surface border border-border rounded-lg p-4'>
@@ -184,7 +649,82 @@ export default function ProductsPage() {
       </div>
 
       {/* Table */}
-      <Table columns={columns} data={filteredProducts} />
+      <div className='space-y-4'>
+        <div className='flex items-center justify-between'>
+          <p className='text-sm text-foreground-muted'>
+            Hiển thị {paginatedProducts.length} / {filteredProducts.length} sản phẩm
+          </p>
+        </div>
+        <Table
+          columns={[
+            ...columns,
+            {
+              key: 'actions',
+              label: 'Thao tác',
+              render: (product: AdminProduct) => (
+                <div className='flex flex-col gap-1 items-center'>
+                  <button
+                    onClick={() => handleView(product)}
+                    className='text-primary hover:text-primary-light transition-colors flex items-center gap-1 px-2 py-1 text-xs w-full justify-center'
+                    title='Xem'
+                  >
+                    <EyeOutlined />
+                    <span className='hidden sm:inline'>Xem</span>
+                  </button>
+                  <button
+                    onClick={() => handleEdit(product)}
+                    className='text-primary hover:text-primary-light transition-colors flex items-center gap-1 px-2 py-1 text-xs w-full justify-center'
+                    title='Sửa'
+                  >
+                    <EditOutlined />
+                    <span className='hidden sm:inline'>Sửa</span>
+                  </button>
+                  <AntButton
+                    type='default'
+                    danger
+                    icon={<StopOutlined />}
+                    onClick={() => {
+                      Modal.confirm({
+                        title: 'Vô hiệu hóa sản phẩm',
+                        content: 'Bạn có chắc chắn muốn vô hiệu hóa sản phẩm này không?',
+                        okText: 'Đồng ý',
+                        cancelText: 'Hủy',
+                        onOk: () => handleDelete(product),
+                      });
+                    }}
+                    size='small'
+                    className='text-xs w-full'
+                  >
+                    <span className='hidden sm:inline'>Vô hiệu hóa</span>
+                    <span className='sm:hidden'>Vô hiệu</span>
+                  </AntButton>
+                </div>
+              ),
+            },
+          ]}
+          data={paginatedProducts}
+        />
+        {totalPages > 1 && (
+          <div className='flex justify-end mt-4'>
+            <Pagination
+              current={currentPage}
+              total={filteredProducts.length}
+              pageSize={pageSize}
+              showSizeChanger
+              showQuickJumper
+              showTotal={(total, range) => `${range[0]}-${range[1]} của ${total} sản phẩm`}
+              onChange={(page, size) => {
+                setCurrentPage(page);
+                if (size !== pageSize) {
+                  setPageSize(size);
+                  setCurrentPage(1);
+                }
+              }}
+              pageSizeOptions={['10', '20', '50', '100']}
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

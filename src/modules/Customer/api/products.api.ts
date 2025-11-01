@@ -2,11 +2,104 @@ import apiClient from '~/lib/axios';
 import { Product } from '~/types/product';
 
 export async function getProducts(): Promise<Product[]> {
-  const res = await apiClient.get('/api/products');
-  const data = res.data;
-  if (Array.isArray(data)) return data as Product[];
-  if (data && Array.isArray(data.data)) return data.data as Product[];
-  if (data && Array.isArray(data.items)) return data.items as Product[];
-  console.warn('Unexpected products payload shape:', data);
-  return [];
+  try {
+    console.log('🔄 Fetching products from API...');
+
+    // Fetch trang đầu với limit=100 để lấy metadata
+    // Thử cả với và không có trailing slash
+    let firstPage;
+    try {
+      firstPage = await apiClient.get('/api/products?limit=100&page=1');
+    } catch (error: any) {
+      // Nếu 404, thử với trailing slash
+      if (error?.response?.status === 404) {
+        console.log('🔄 Retrying with trailing slash...');
+        firstPage = await apiClient.get('/api/products/?limit=100&page=1');
+      } else {
+        throw error;
+      }
+    }
+    const response = firstPage.data;
+
+    console.log('✅ API Response received:', {
+      hasData: !!response?.data,
+      dataLength: response?.data?.length,
+      total: response?.total,
+      totalPages: response?.totalPages,
+    });
+
+    // Xử lý response: có thể là object { data: [] } hoặc array trực tiếp
+    let productList: Product[] = [];
+    let totalPages = 1;
+
+    if (Array.isArray(response)) {
+      // Fallback: nếu backend chưa update, response là array
+      console.log('📦 Response is array, using directly');
+      productList = response as Product[];
+      return productList;
+    } else if (response?.data && Array.isArray(response.data)) {
+      // Format mới: { data: [], total, page, limit, totalPages }
+      console.log('📦 Response format: { data, total, page, limit, totalPages }');
+      productList = response.data as Product[];
+      totalPages = response.totalPages || 1;
+      console.log(`📄 Total pages: ${totalPages}, Current products: ${productList.length}`);
+    } else if (response?.items && Array.isArray(response.items)) {
+      // Format khác: { items: [] }
+      console.log('📦 Response format: { items }');
+      productList = response.items as Product[];
+      totalPages = response.totalPages || 1;
+    } else {
+      console.warn('⚠️ Unexpected products payload shape:', response);
+      return [];
+    }
+
+    // Nếu có nhiều trang, fetch tất cả các trang còn lại
+    if (totalPages > 1) {
+      console.log(`📚 Fetching additional pages (2-${totalPages})...`);
+      const additionalRequests = [];
+      for (let p = 2; p <= totalPages; p++) {
+        // Sử dụng cùng format như request đầu tiên (có thể có hoặc không có trailing slash)
+        const endpoint = firstPage.config.url?.includes('/api/products/')
+          ? `/api/products/?limit=100&page=${p}`
+          : `/api/products?limit=100&page=${p}`;
+        additionalRequests.push(apiClient.get(endpoint));
+      }
+      const additionalResponses = await Promise.all(additionalRequests);
+
+      additionalResponses.forEach((resp) => {
+        const respData = resp.data;
+        if (Array.isArray(respData)) {
+          productList.push(...(respData as Product[]));
+        } else if (respData?.data && Array.isArray(respData.data)) {
+          productList.push(...(respData.data as Product[]));
+        } else if (respData?.items && Array.isArray(respData.items)) {
+          productList.push(...(respData.items as Product[]));
+        }
+      });
+
+      console.log(`✅ All pages loaded. Total products: ${productList.length}`);
+    } else {
+      console.log(`✅ Single page loaded. Total products: ${productList.length}`);
+    }
+
+    return productList;
+  } catch (error: any) {
+    console.error('❌ Error fetching products:', error);
+    console.error('Error details:', {
+      message: error?.message,
+      response: error?.response?.data,
+      status: error?.response?.status,
+      statusText: error?.response?.statusText,
+      url: error?.config?.url || error?.config?.baseURL + error?.config?.url,
+      baseURL: error?.config?.baseURL,
+    });
+
+    // Nếu là 404, có thể server chưa chạy hoặc route chưa được đăng ký
+    if (error?.response?.status === 404) {
+      console.error('💡 Tip: Kiểm tra xem API server có đang chạy không tại http://localhost:8000');
+      console.error('💡 Tip: Thử truy cập http://localhost:8000/api/products/test để kiểm tra');
+    }
+
+    return [];
+  }
 }
