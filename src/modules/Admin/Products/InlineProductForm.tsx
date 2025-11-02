@@ -79,25 +79,27 @@ const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: Produc
         price: 0,
       }}
     >
-      <div className='grid grid-cols-1 lg:grid-cols-2 gap-6'>
+      <div className='grid grid-cols-1 lg:grid-cols-2 gap-4'>
         {/* Phần 1: Thông tin cơ bản */}
-        <div className='space-y-4'>
-          <h3 className='text-lg font-semibold mb-4 pb-2 border-b'>Thông tin cơ bản</h3>
+        <div className='space-y-2'>
+          <h3 className='text-base font-semibold mb-2 pb-1 border-b'>Thông tin cơ bản</h3>
 
           <Form.Item
             name='ProductName'
             label='Tên sản phẩm'
             rules={[{ required: true, message: 'Vui lòng nhập tên sản phẩm' }]}
+            style={{ marginBottom: 12 }}
           >
-            <Input placeholder='Nhập tên sản phẩm' size='large' />
+            <Input placeholder='Nhập tên sản phẩm' size='middle' />
           </Form.Item>
 
           <Form.Item
             name='CategoryID'
             label='Danh mục'
             rules={[{ required: true, message: 'Vui lòng chọn danh mục' }]}
+            style={{ marginBottom: 12 }}
           >
-            <Select placeholder='Chọn danh mục' size='large'>
+            <Select placeholder='Chọn danh mục' size='middle'>
               {categories.map((category) => (
                 <Select.Option key={category.CategoryID} value={category.CategoryID}>
                   {category.CategoryName}
@@ -106,16 +108,17 @@ const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: Produc
             </Select>
           </Form.Item>
 
-          <div className='grid grid-cols-2 gap-4'>
+          <div className='grid grid-cols-2 gap-3'>
             <Form.Item
               name='Price'
               label='Giá'
               rules={[{ required: true, message: 'Vui lòng nhập giá' }]}
+              style={{ marginBottom: 12 }}
             >
               <InputNumber
                 min={0}
                 style={{ width: '100%' }}
-                size='large'
+                size='middle'
                 formatter={(value) => `₫ ${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
                 parser={
                   ((value: string | undefined) => {
@@ -130,24 +133,26 @@ const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: Produc
               name='Stock'
               label='Số lượng trong kho'
               rules={[{ required: true, message: 'Vui lòng nhập số lượng' }]}
+              style={{ marginBottom: 12 }}
             >
-              <InputNumber min={0} style={{ width: '100%' }} size='large' />
+              <InputNumber min={0} style={{ width: '100%' }} size='middle' />
             </Form.Item>
           </div>
 
-          <Form.Item name='Description' label='Mô tả'>
-            <Input.TextArea rows={8} placeholder='Nhập mô tả sản phẩm' />
+          <Form.Item name='Description' label='Mô tả' style={{ marginBottom: 12 }}>
+            <Input.TextArea rows={4} placeholder='Nhập mô tả sản phẩm' />
           </Form.Item>
         </div>
 
         {/* Phần 2: Hình ảnh và hành động */}
-        <div className='space-y-4'>
-          <h3 className='text-lg font-semibold mb-4 pb-2 border-b'>Hình ảnh sản phẩm</h3>
+        <div className='space-y-2'>
+          <h3 className='text-base font-semibold mb-2 pb-1 border-b'>Hình ảnh sản phẩm</h3>
 
           <Form.Item
             name='ImageURL'
             label='Hình ảnh'
             rules={[{ required: true, message: 'Vui lòng tải lên hình ảnh sản phẩm!' }]}
+            style={{ marginBottom: 12 }}
             getValueFromEvent={(e) => {
               if (Array.isArray(e)) {
                 return e;
@@ -190,9 +195,9 @@ const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: Produc
             </Upload>
           </Form.Item>
 
-          <div className='mt-8 pt-6 border-t'>
-            <Form.Item>
-              <Button type='primary' htmlType='submit' loading={loading} size='large' block>
+          <div className='mt-4 pt-3 border-t'>
+            <Form.Item style={{ marginBottom: 0 }}>
+              <Button type='primary' htmlType='submit' loading={loading} size='middle' block>
                 {mode === 'add' ? 'Thêm sản phẩm' : 'Cập nhật sản phẩm'}
               </Button>
             </Form.Item>

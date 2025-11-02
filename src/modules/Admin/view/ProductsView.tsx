@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal, message, Pagination, Drawer, Button as AntButton } from 'antd';
+import { Modal, message, Pagination, Button as AntButton } from 'antd';
 import { EditOutlined, EyeOutlined, StopOutlined } from '@ant-design/icons';
 import apiClient from '~/lib/axios';
 import Input from '../shared/Input';
@@ -37,8 +37,12 @@ export default function ProductsPage() {
 
   const handleEdit = (product: AdminProduct) => {
     // Tìm product gốc từ allProductsRaw để lấy đầy đủ dữ liệu
+    // Thử nhiều cách so sánh để tìm đúng product
     const rawProduct = allProductsRaw.find(
-      (p: any) => String(p.ProductID || p._id || p.id) === String(product.id),
+      (p: any) =>
+        String(p.ProductID || '') === String(product.id) ||
+        String(p._id || '') === String(product.id) ||
+        String(p.id || '') === String(product.id),
     );
 
     if (rawProduct) {
@@ -75,28 +79,46 @@ export default function ProductsPage() {
   const handleDelete = async (product: AdminProduct) => {
     try {
       // Tìm raw product data để lấy ProductID chính xác
+      // Thử nhiều cách so sánh để tìm đúng product
       const rawProduct = allProductsRaw.find(
         (p: any) =>
-          p.ProductID === product.id || p._id === product.id || String(p.id) === String(product.id),
+          String(p.ProductID || '') === String(product.id) ||
+          String(p._id || '') === String(product.id) ||
+          String(p.id || '') === String(product.id),
       );
 
-      const productIdToUse = rawProduct?.ProductID || rawProduct?._id || product.id;
+      // Ưu tiên sử dụng ProductID nếu có, nếu không thì dùng _id, cuối cùng mới dùng product.id
+      let productIdToUse = '';
+      if (rawProduct) {
+        productIdToUse = String(rawProduct.ProductID || rawProduct._id || rawProduct.id || '');
+      } else {
+        // Nếu không tìm thấy rawProduct, sử dụng product.id trực tiếp
+        productIdToUse = String(product.id || '');
+      }
+
+      if (!productIdToUse) {
+        throw new Error('Không tìm thấy ID sản phẩm');
+      }
 
       console.log('🔄 Vô hiệu hóa sản phẩm:', {
         adminProductId: product.id,
         rawProductId: rawProduct?.ProductID,
         rawProduct_id: rawProduct?._id,
+        rawProductObjectId: rawProduct?.id,
         usingProductId: productIdToUse,
         rawProduct: rawProduct,
       });
 
+      // Axios sẽ tự động encode URL, không cần encodeURIComponent
       const patchResponse = await apiClient.patch(`/api/products/${productIdToUse}`, {
         Status: 'Discontinued',
       });
       console.log('✅ Response:', patchResponse.data);
       message.success('Sản phẩm đã được vô hiệu hóa');
-      // Refresh danh sách sản phẩm - load tất cả
-      const firstPage = await apiClient.get('/api/products?limit=100&page=1');
+      // Refresh danh sách sản phẩm - load tất cả (bao gồm cả đã vô hiệu hóa)
+      const firstPage = await apiClient.get(
+        '/api/products?limit=100&page=1&includeDiscontinued=true',
+      );
       const responseData = firstPage.data;
       let productList: any[] = [];
       let totalPages = 1;
@@ -112,7 +134,9 @@ export default function ProductsPage() {
 
       if (totalPages > 1) {
         for (let p = 2; p <= totalPages; p++) {
-          const resp = await apiClient.get(`/api/products?limit=100&page=${p}`);
+          const resp = await apiClient.get(
+            `/api/products?limit=100&page=${p}&includeDiscontinued=true`,
+          );
           const respData = resp.data;
           if (Array.isArray(respData)) {
             productList.push(...respData);
@@ -163,13 +187,31 @@ export default function ProductsPage() {
         await apiClient.post('/api/products', productData);
         message.success('Thêm sản phẩm thành công');
       } else {
-        await apiClient.patch(`/api/products/${editingProduct?.id}`, productData);
+        // Tìm raw product để lấy ProductID chính xác
+        const rawProductForEdit = allProductsRaw.find(
+          (p: any) =>
+            String(p.ProductID || '') === String(editingProduct?.id) ||
+            String(p._id || '') === String(editingProduct?.id) ||
+            String(p.id || '') === String(editingProduct?.id),
+        );
+
+        const productIdToUse = rawProductForEdit
+          ? String(rawProductForEdit.ProductID || rawProductForEdit._id || rawProductForEdit.id)
+          : String(editingProduct?.id || '');
+
+        if (!productIdToUse) {
+          throw new Error('Không tìm thấy ID sản phẩm để cập nhật');
+        }
+
+        await apiClient.patch(`/api/products/${productIdToUse}`, productData);
         message.success('Cập nhật sản phẩm thành công');
       }
 
       setIsModalVisible(false);
-      // Refresh danh sách sản phẩm - load tất cả
-      const firstPage = await apiClient.get('/api/products?limit=100&page=1');
+      // Refresh danh sách sản phẩm - load tất cả (bao gồm cả đã vô hiệu hóa)
+      const firstPage = await apiClient.get(
+        '/api/products?limit=100&page=1&includeDiscontinued=true',
+      );
       const response = firstPage.data;
       let productList: any[] = [];
       let totalPages = 1;
@@ -192,7 +234,9 @@ export default function ProductsPage() {
 
       if (totalPages > 1) {
         for (let p = 2; p <= totalPages; p++) {
-          const resp = await apiClient.get(`/api/products?limit=100&page=${p}`);
+          const resp = await apiClient.get(
+            `/api/products?limit=100&page=${p}&includeDiscontinued=true`,
+          );
           const respData = resp.data;
           if (Array.isArray(respData)) {
             productList.push(...respData);
@@ -222,7 +266,7 @@ export default function ProductsPage() {
         price: `₫${(p.Price || 0).toLocaleString()}`,
         stock: p.Stock || 0,
         status:
-          p.Status === 'deactivated'
+          p.Status === 'Discontinued' || p.Status === 'deactivated'
             ? 'Vô hiệu hóa'
             : p.Stock > 10
             ? 'Có sẵn'
@@ -246,9 +290,11 @@ export default function ProductsPage() {
     const fetchProducts = async () => {
       try {
         setLoading(true);
-        // Load tất cả sản phẩm để tính stats
+        // Load tất cả sản phẩm để tính stats (bao gồm cả đã vô hiệu hóa)
         // Backend trả về format: { data: [], total, page, limit, totalPages }
-        const firstPage = await apiClient.get('/api/products?limit=100&page=1');
+        const firstPage = await apiClient.get(
+          '/api/products?limit=100&page=1&includeDiscontinued=true',
+        );
         console.log('API Response:', firstPage); // Debug
         const response = firstPage.data;
         console.log('Response data:', response); // Debug
@@ -277,7 +323,9 @@ export default function ProductsPage() {
         if (totalPages > 1) {
           const additionalRequests = [];
           for (let p = 2; p <= totalPages; p++) {
-            additionalRequests.push(apiClient.get(`/api/products?limit=100&page=${p}`));
+            additionalRequests.push(
+              apiClient.get(`/api/products?limit=100&page=${p}&includeDiscontinued=true`),
+            );
           }
           const additionalResponses = await Promise.all(additionalRequests);
           additionalResponses.forEach((resp) => {
@@ -565,27 +613,31 @@ export default function ProductsPage() {
         )}
       </Modal>
 
-      <Drawer
+      <Modal
         title={modalMode === 'add' ? 'Thêm sản phẩm mới' : 'Chỉnh sửa sản phẩm'}
         open={isModalVisible}
-        onClose={() => setIsModalVisible(false)}
-        width='100%'
-        placement='right'
+        onCancel={() => setIsModalVisible(false)}
+        footer={null}
+        width={1200}
+        style={{ top: 20 }}
         styles={{
           body: {
             padding: '24px',
+            maxHeight: '90vh',
+            overflow: 'visible',
+          },
+          content: {
+            overflow: 'visible',
           },
         }}
       >
-        <div className='max-w-4xl mx-auto'>
-          <ProductForm
-            mode={modalMode}
-            initialValues={editingProduct}
-            categories={categories}
-            onSubmit={handleSubmit}
-          />
-        </div>
-      </Drawer>
+        <ProductForm
+          mode={modalMode}
+          initialValues={editingProduct}
+          categories={categories}
+          onSubmit={handleSubmit}
+        />
+      </Modal>
 
       <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4'>
         <div className='bg-surface border border-border rounded-lg p-4'>
