@@ -14,7 +14,7 @@ export default function Dashboard() {
   useEffect(() => {
     const fetchTodayRevenue = async () => {
       try {
-        const response = await fetch('http://127.0.0.1:8000/api/v1/orders/revenue-today');
+        const response = await fetch('http://127.0.0.1:8000/api/orders/revenue-today');
         const data = await response.json();
         const formatted = new Intl.NumberFormat('vi-VN', {
           style: 'currency',
@@ -31,7 +31,7 @@ export default function Dashboard() {
 
     const fetchNewOrders = async () => {
       try {
-        const response = await fetch('http://127.0.0.1:8000/api/v1/orders/new-orders-today');
+        const response = await fetch('http://127.0.0.1:8000/api/orders/new-orders-today');
         const data = await response.json();
         setNewOrders(data.new_orders_today);
       } catch (error) {

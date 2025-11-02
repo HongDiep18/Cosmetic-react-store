@@ -14,7 +14,7 @@ export default function RevenueLast7Days() {
     const fetchRevenue = async () => {
       try {
         setLoading(true);
-        const response = await fetch('http://127.0.0.1:8000/api/v1/orders/revenue-last-7-days');
+        const response = await fetch('http://127.0.0.1:8000/api/orders/revenue-last-7-days');
         if (!response.ok) {
           throw new Error('Không thể lấy dữ liệu doanh thu');
         }
