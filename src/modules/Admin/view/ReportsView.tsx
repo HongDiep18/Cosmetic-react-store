@@ -1,12 +1,5 @@
 // import { useEffect, useState } from 'react';
-// import {
-//   ResponsiveContainer,
-//   LineChart,
-//   Line,
-//   XAxis,
-//   YAxis,
-//   Tooltip,
-// } from 'recharts';
+// import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from 'recharts';
 // import Button from '../shared/Button';
 
 // export default function ReportsPage() {
@@ -23,7 +16,7 @@
 //       setLoadingProducts(true);
 //       setErrorProducts('');
 
-//       let url = 'http://127.0.0.1:8000/api/v1/orders/best-selling-products';
+//       let url = 'http://127.0.0.1:8000/api/orders/best-selling-products';
 //       if (monthFilter && yearFilter) {
 //         url += `?month=${monthFilter}&year=${yearFilter}`;
 //       }
@@ -49,23 +42,34 @@
 //   const [revenueData, setRevenueData] = useState<any[]>([]);
 //   const [loadingRevenue, setLoadingRevenue] = useState(false);
 //   const [errorRevenue, setErrorRevenue] = useState('');
-//   const [monthRevenue, setMonthRevenue] = useState('');
+//   const [yearRevenue, setYearRevenue] = useState(new Date().getFullYear().toString());
 
-//   const fetchMonthlyRevenue = async (monthFilter?: string, yearFilter?: string) => {
+//   const fetchMonthlyRevenue = async (yearFilter?: string) => {
 //     try {
 //       setLoadingRevenue(true);
 //       setErrorRevenue('');
 
-//       let url = 'http://127.0.0.1:8000/api/v1/orders/revenue-monthly';
-//       if (monthFilter && yearFilter) {
-//         url += `?month=${monthFilter}&year=${yearFilter}`;
+//       let url = 'http://127.0.0.1:8000/api/orders/revenue-monthly';
+//       if (yearFilter) {
+//         url += `?year=${yearFilter}`;
 //       }
 
 //       const res = await fetch(url);
 //       if (!res.ok) throw new Error('Lỗi khi tải dữ liệu doanh thu');
 
 //       const data = await res.json();
-//       setRevenueData(data.monthly_revenue || []);
+
+//       // Đảm bảo có đủ 12 tháng (nếu API trả thiếu thì điền 0)
+//       const completeData = Array.from({ length: 12 }, (_, i) => {
+//         const month = i + 1;
+//         const existing = data.monthly_revenue?.find((d: any) => Number(d.month) === month);
+//         return {
+//           month: month,
+//           revenue: existing ? Number(existing.revenue) : 0,
+//         };
+//       });
+
+//       setRevenueData(completeData);
 //     } catch (err: any) {
 //       console.error('Lỗi khi tải dữ liệu doanh thu:', err);
 //       setErrorRevenue('Không thể tải dữ liệu doanh thu theo tháng.');
@@ -76,9 +80,9 @@
 
 //   useEffect(() => {
 //     if (activeView === 'revenue') {
-//       fetchMonthlyRevenue();
+//       fetchMonthlyRevenue(yearRevenue);
 //     }
-//   }, [activeView]);
+//   }, [activeView, yearRevenue]);
 
 //   const formatCurrency = (value: number) =>
 //     new Intl.NumberFormat('vi-VN', {
@@ -113,14 +117,12 @@
 //       {/* ================== VIEW: SẢN PHẨM BÁN CHẠY ================== */}
 //       {activeView === 'topProducts' && (
 //         <div className='mt-6'>
-//           <h2 className='text-2xl font-semibold text-foreground mb-2'>
-//             Sản phẩm bán chạy nhất
-//           </h2>
+//           <h2 className='text-2xl font-semibold text-foreground mb-2'>Sản phẩm bán chạy nhất</h2>
 
 //           {/* Bộ lọc tháng/năm */}
 //           <div className='flex items-center gap-4 mt-4'>
 //             <div>
-//               <label className='block text-sm font-medium text-gray-700'>
+//               <label htmlFor='filter-day' className='block text-sm font-medium text-gray-700'>
 //                 Chọn tháng/năm
 //               </label>
 //               <input
@@ -173,24 +175,22 @@
 //       {activeView === 'revenue' && (
 //         <div className='mt-6'>
 //           <h2 className='text-2xl font-semibold text-foreground mb-2'>
-//             Thống kê doanh thu theo tháng
+//             Thống kê doanh thu theo năm
 //           </h2>
 
-//           {/* Bộ lọc tháng/năm */}
+//           {/* Bộ lọc năm */}
 //           <div className='flex items-center gap-4 mt-4'>
 //             <div>
-//               <label className='block text-sm font-medium text-gray-700'>
-//                 Chọn tháng/năm
+//               <label htmlFor='filter-year' className='block text-sm font-medium text-gray-700'>
+//                 Chọn năm
 //               </label>
 //               <input
-//                 type='month'
-//                 value={monthRevenue}
-//                 onChange={(e) => {
-//                   setMonthRevenue(e.target.value);
-//                   const [year, month] = e.target.value.split('-');
-//                   fetchMonthlyRevenue(month, year);
-//                 }}
-//                 className='border border-gray-300 rounded px-3 py-1 w-48'
+//                 type='number'
+//                 min='2000'
+//                 max='2100'
+//                 value={yearRevenue}
+//                 onChange={(e) => setYearRevenue(e.target.value)}
+//                 className='border border-gray-300 rounded px-3 py-1 w-32'
 //               />
 //             </div>
 //           </div>
@@ -211,7 +211,7 @@
 //                   }))}
 //                   margin={{ top: 20, right: 30, left: 0, bottom: 0 }}
 //                 >
-//                   <XAxis dataKey='month' />
+//                   <XAxis dataKey='month' tickFormatter={(m) => `T${m}`} />
 //                   <YAxis
 //                     tickFormatter={(value) =>
 //                       new Intl.NumberFormat('vi-VN', {
@@ -249,7 +249,15 @@
 // }
 
 import { useEffect, useState } from 'react';
-import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from 'recharts';
+import {
+  ResponsiveContainer,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from 'recharts';
 import Button from '../shared/Button';
 
 export default function ReportsPage() {
@@ -266,7 +274,7 @@ export default function ReportsPage() {
       setLoadingProducts(true);
       setErrorProducts('');
 
-      let url = 'http://127.0.0.1:8000/api/v1/orders/best-selling-products';
+      let url = 'http://127.0.0.1:8000/api/orders/best-selling-products';
       if (monthFilter && yearFilter) {
         url += `?month=${monthFilter}&year=${yearFilter}`;
       }
@@ -299,7 +307,7 @@ export default function ReportsPage() {
       setLoadingRevenue(true);
       setErrorRevenue('');
 
-      let url = 'http://127.0.0.1:8000/api/v1/orders/revenue-monthly';
+      let url = 'http://127.0.0.1:8000/api/orders/revenue-monthly';
       if (yearFilter) {
         url += `?year=${yearFilter}`;
       }
@@ -309,7 +317,7 @@ export default function ReportsPage() {
 
       const data = await res.json();
 
-      // Đảm bảo có đủ 12 tháng (nếu API trả thiếu thì điền 0)
+      // Đảm bảo có đủ 12 tháng
       const completeData = Array.from({ length: 12 }, (_, i) => {
         const month = i + 1;
         const existing = data.monthly_revenue?.find((d: any) => Number(d.month) === month);
@@ -455,14 +463,15 @@ export default function ReportsPage() {
             <div className='w-full h-64 mt-4 bg-transparent'>
               <ResponsiveContainer width='100%' height='100%'>
                 <LineChart
-                  data={revenueData.map((item) => ({
-                    ...item,
-                    revenue: Number(item.revenue),
-                  }))}
-                  margin={{ top: 20, right: 30, left: 0, bottom: 0 }}
+                  data={revenueData.map((item) => ({ ...item, revenue: Number(item.revenue) }))}
+                  margin={{ top: 20, right: 30, left: 80, bottom: 0 }} // margin.left rộng hơn
                 >
+                  <CartesianGrid strokeDasharray='3 3' stroke='#e0e0e0' />
                   <XAxis dataKey='month' tickFormatter={(m) => `T${m}`} />
                   <YAxis
+                    width={120} // tăng width trục Y để hiển thị đủ số
+                    type='number'
+                    domain={['auto', 'auto']} // giữ giá trị thực
                     tickFormatter={(value) =>
                       new Intl.NumberFormat('vi-VN', {
                         style: 'currency',

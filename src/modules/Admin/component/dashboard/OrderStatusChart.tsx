@@ -12,7 +12,7 @@ export default function OrderStatusSummary() {
   useEffect(() => {
     const fetchSummary = async () => {
       try {
-        const response = await fetch('http://127.0.0.1:8000/api/v1/orders/status-summary');
+        const response = await fetch('http://127.0.0.1:8000/api/orders/status-summary');
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
         }
