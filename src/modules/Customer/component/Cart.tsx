@@ -1,34 +1,23 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { mockProducts } from '~/data/mockData';
-import type { CartItem } from '~/types/product';
+import { useCart } from '../context/CartContext';
 
 export default function CartPage() {
-  // Mock cart data - in real app this would come from state management or API
-  const [cartItems, setCartItems] = useState<CartItem[]>([
-    { Product: mockProducts[0], Quantity: 2 },
-    { Product: mockProducts[1], Quantity: 1 },
-    { Product: mockProducts[5], Quantity: 1 },
-  ]);
+  const { cartItems, updateQuantity, removeFromCart, getTotalPrice } = useCart();
 
   const shippingFee = 30000;
-  const subtotal = cartItems.reduce((sum, item) => sum + item.Product.Price * item.Quantity, 0);
+  const subtotal = getTotalPrice();
   const total = subtotal + shippingFee;
 
-  const updateQuantity = (productId: string, delta: number) => {
-    setCartItems((items) =>
-      items.map((item) => {
-        if (item.Product.ProductID === productId) {
-          const newQuantity = Math.max(1, Math.min(item.Product.Stock, item.Quantity + delta));
-          return { ...item, Quantity: newQuantity };
-        }
-        return item;
-      }),
-    );
+  const handleQuantityChange = (productId: string, delta: number) => {
+    const item = cartItems.find((item) => item.Product.ProductID === productId);
+    if (item) {
+      const newQuantity = Math.max(1, Math.min(item.Product.Stock, item.Quantity + delta));
+      updateQuantity(productId, newQuantity);
+    }
   };
 
-  const removeItem = (productId: string) => {
-    setCartItems((items) => items.filter((item) => item.Product.ProductID !== productId));
+  const handleRemoveItem = (productId: string) => {
+    removeFromCart(productId);
   };
 
   if (cartItems.length === 0) {
@@ -81,7 +70,7 @@ export default function CartPage() {
                         </h3>
                       </Link>
                       <button
-                        onClick={() => removeItem(item.Product.ProductID)}
+                        onClick={() => handleRemoveItem(item.Product.ProductID)}
                         className='flex-shrink-0 text-sm underline'
                       >
                         Xóa
@@ -93,7 +82,7 @@ export default function CartPage() {
                     <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-4'>
                       <div className='flex items-center border rounded-md w-fit'>
                         <button
-                          onClick={() => updateQuantity(item.Product.ProductID, -1)}
+                          onClick={() => handleQuantityChange(item.Product.ProductID, -1)}
                           disabled={item.Quantity <= 1}
                           className='h-8 w-8'
                         >
@@ -103,7 +92,7 @@ export default function CartPage() {
                           {item.Quantity}
                         </span>
                         <button
-                          onClick={() => updateQuantity(item.Product.ProductID, 1)}
+                          onClick={() => handleQuantityChange(item.Product.ProductID, 1)}
                           disabled={item.Quantity >= item.Product.Stock}
                           className='h-8 w-8'
                         >

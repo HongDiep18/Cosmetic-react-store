@@ -1,9 +1,11 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '~/modules/Auth/hooks/useAuth';
+import { useCart } from '~/modules/Customer/context/CartContext';
 
 export function Header() {
-  const [cartCount] = useState(0);
+  const { getTotalItems } = useCart();
+  const cartCount = getTotalItems();
   const [searchTerm, setSearchTerm] = useState('');
   const navigate = useNavigate();
   const { token, user, logout } = useAuth();

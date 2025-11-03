@@ -1,7 +1,21 @@
-import { useState, useEffect } from 'react';
-import { Form, Input, InputNumber, Select, Upload, Button, message } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
-import type { Category } from '~/data/categories';
+import { useState, useEffect, useRef } from 'react';
+import { Form, Input, InputNumber, Select, Button, message } from 'antd';
+import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
+import type { Category } from '~/types/admin';
+import apiClient, { resolvedBaseURL } from '~/lib/axios';
+
+// Chuẩn hóa URL ảnh về dạng tuyệt đối để luôn hiển thị được preview
+const toAbsoluteUrl = (src?: string): string => {
+  if (!src) return '';
+  try {
+    if (/^https?:\/\//i.test(src)) return src;
+    const base = String(resolvedBaseURL || '').replace(/\/+$/, '');
+    const path = String(src).replace(/^\/+/, '');
+    return `${base}/${path}`;
+  } catch {
+    return src;
+  }
+};
 
 interface ProductFormProps {
   initialValues?: any;
@@ -13,58 +27,173 @@ interface ProductFormProps {
 const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: ProductFormProps) => {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
+  const [previewImage, setPreviewImage] = useState<string>('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Đồng bộ ảnh preview khi mở form/đổi initialValues
   useEffect(() => {
     if (initialValues) {
-      // Map initialValues sang format mà form cần
-      const formValues: any = {
-        ProductName: initialValues.ProductName || initialValues.name || '',
-        CategoryID:
-          initialValues.CategoryID || initialValues.categoryId || initialValues.category || '',
-        Price:
-          typeof initialValues.Price === 'number'
-            ? initialValues.Price
-            : typeof initialValues.price === 'string'
-            ? parseFloat(initialValues.price.replace(/[₫,]/g, '') || '0')
-            : Number(initialValues.Price || initialValues.price || 0),
-        Stock: Number(initialValues.Stock || initialValues.stock || initialValues.quantity || 0),
-        Description: initialValues.Description || initialValues.description || '',
-        ImageURL:
-          initialValues.ImageURL ||
-          initialValues.Image ||
-          initialValues.image ||
-          initialValues.imageUrl ||
-          '',
-      };
-      form.setFieldsValue(formValues);
+      const imageUrl =
+        initialValues.ImageURL ||
+        initialValues.Image ||
+        initialValues.image ||
+        initialValues.imageUrl ||
+        '';
+
+      const absoluteImageUrl = imageUrl ? toAbsoluteUrl(imageUrl) : '';
+      if (absoluteImageUrl) {
+        setPreviewImage(absoluteImageUrl);
+      }
     } else {
-      // Reset form nếu không có initialValues (mode add)
-      form.resetFields();
+      setPreviewImage('');
+      setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
-  }, [initialValues, form]);
+  }, [initialValues]);
+
+  // Chỉ set CategoryID sau khi categories đã sẵn sàng để hiển thị đúng tên thay vì ID
+  useEffect(() => {
+    if (!initialValues) return;
+    const formValues: any = {
+      ProductName: initialValues.ProductName || initialValues.name || '',
+      Price:
+        typeof initialValues.Price === 'number'
+          ? initialValues.Price
+          : typeof initialValues.price === 'string'
+          ? parseFloat(initialValues.price.replace(/[₫,]/g, '') || '0')
+          : Number(initialValues.Price || initialValues.price || 0),
+      Stock: Number(initialValues.Stock || initialValues.stock || initialValues.quantity || 0),
+      Description: initialValues.Description || initialValues.description || '',
+    };
+
+    // Khi categories chưa có, tạm thời không set CategoryID để tránh Select hiển thị mã
+    if (Array.isArray(categories) && categories.length > 0) {
+      let catId = String(
+        initialValues.CategoryID || initialValues.categoryId || initialValues.category || '',
+      );
+      const exists = categories.some((c) => String(c.CategoryID) === String(catId));
+      if (!exists) {
+        const matched = categories.find(
+          (c) => String(c.CategoryID).toLowerCase() === String(catId).toLowerCase(),
+        );
+        if (matched) catId = String(matched.CategoryID);
+      }
+      (formValues as any).CategoryID = catId || undefined;
+    }
+
+    form.setFieldsValue(formValues);
+  }, [initialValues, categories, form]);
+
+  const handleFileSelect = async (file: File) => {
+    const isImage = file.type.startsWith('image/');
+    if (!isImage) {
+      message.error('Chỉ được phép tải lên file hình ảnh!');
+      return;
+    }
+    const isLt5M = file.size / 1024 / 1024 < 5;
+    if (!isLt5M) {
+      message.error('Kích thước file phải nhỏ hơn 5MB!');
+      return;
+    }
+
+    setSelectedFile(file);
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      setPreviewImage(e.target?.result as string);
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleSubmit = async (values: any) => {
+    console.log('🟡 InlineProductForm.handleSubmit called with values:', values);
+
     try {
       setLoading(true);
+
+      let imageUrl = '';
+
+      // Nếu có file mới được chọn, upload ảnh trước
+      if (selectedFile) {
+        message.loading({ content: 'Đang tải lên hình ảnh...', key: 'uploading', duration: 0 });
+        try {
+          const formData = new FormData();
+          formData.append('file', selectedFile);
+
+          const uploadResponse = await apiClient.post('/api/products/upload/', formData, {
+            headers: {
+              'Content-Type': 'multipart/form-data',
+              Authorization: `Bearer ${localStorage.getItem('access_token') || ''}`,
+            },
+          });
+
+          if (uploadResponse.data?.url) {
+            imageUrl = String(uploadResponse.data.url);
+            message.destroy('uploading');
+            message.success('Tải lên hình ảnh thành công!');
+          } else {
+            message.destroy('uploading');
+            message.error('Không thể lấy URL hình ảnh từ server!');
+            setLoading(false);
+            return;
+          }
+        } catch (uploadError: any) {
+          message.destroy('uploading');
+          message.error(uploadError?.response?.data?.error || 'Lỗi khi upload ảnh!');
+          setLoading(false);
+          return;
+        }
+      } else {
+        // Sử dụng ảnh cũ nếu có
+        imageUrl = previewImage;
+      }
+
+      if (!imageUrl) {
+        message.error('Vui lòng tải lên hình ảnh sản phẩm!');
+        setLoading(false);
+        return;
+      }
+
       const transformedValues = {
         ProductName: values.ProductName,
         Description: values.Description || '',
         Price: Number(values.Price),
         Stock: Number(values.Stock),
         Status: 'Available',
-        Image: values.ImageURL,
-        CategoryID: values.CategoryID,
+        Image: imageUrl,
+        CategoryID: String(values.CategoryID),
       };
 
+      console.log('🟡 Calling onSubmit with transformedValues:', transformedValues);
       await onSubmit(transformedValues);
-      message.success(`Sản phẩm đã được ${mode === 'add' ? 'thêm' : 'cập nhật'} thành công`);
+      console.log('🟡 onSubmit completed');
+      // Không show message ở đây, để ProductsView handle message
       if (mode === 'add') {
         form.resetFields();
+        setPreviewImage('');
+        setSelectedFile(null);
+        if (fileInputRef.current) {
+          fileInputRef.current.value = '';
+        }
       }
     } catch (error: any) {
       message.error(error?.response?.data?.message || 'Có lỗi xảy ra');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleRemoveImage = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setSelectedFile(null);
+    if (!initialValues?.ImageURL && !initialValues?.Image && !initialValues?.image) {
+      setPreviewImage('');
+    } else {
+      const imgUrl = initialValues?.ImageURL || initialValues?.Image || initialValues?.image || '';
+      setPreviewImage(toAbsoluteUrl(imgUrl));
+    }
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
     }
   };
 
@@ -101,7 +230,10 @@ const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: Produc
           >
             <Select placeholder='Chọn danh mục' size='middle'>
               {categories.map((category) => (
-                <Select.Option key={category.CategoryID} value={category.CategoryID}>
+                <Select.Option
+                  key={String(category.CategoryID)}
+                  value={String(category.CategoryID)}
+                >
                   {category.CategoryName}
                 </Select.Option>
               ))}
@@ -148,51 +280,122 @@ const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: Produc
         <div className='space-y-2'>
           <h3 className='text-base font-semibold mb-2 pb-1 border-b'>Hình ảnh sản phẩm</h3>
 
-          <Form.Item
-            name='ImageURL'
-            label='Hình ảnh'
-            rules={[{ required: true, message: 'Vui lòng tải lên hình ảnh sản phẩm!' }]}
-            style={{ marginBottom: 12 }}
-            getValueFromEvent={(e) => {
-              if (Array.isArray(e)) {
-                return e;
-              }
-              return e?.fileList;
-            }}
-          >
-            <Upload
-              name='file'
-              action={`${import.meta.env.VITE_API_BASE_URL}/products/upload/`}
-              listType='picture-card'
-              maxCount={1}
-              accept='image/*'
-              headers={{
-                Authorization: `Bearer ${localStorage.getItem('access_token')}`,
-              }}
-              beforeUpload={(file) => {
-                const isImage = file.type.startsWith('image/');
-                if (!isImage) {
-                  message.error('Chỉ được phép tải lên file hình ảnh!');
-                }
-                const isLt5M = file.size / 1024 / 1024 < 5;
-                if (!isLt5M) {
-                  message.error('Kích thước file phải nhỏ hơn 5MB!');
-                }
-                return isImage && isLt5M;
-              }}
-              onChange={({ file }) => {
-                if (file.status === 'done') {
-                  (form as any).setFieldsValue({ ImageURL: (file as any).response.url });
-                } else if (file.status === 'error') {
-                  message.error('Tải lên hình ảnh thất bại. Vui lòng thử lại!');
-                }
-              }}
-            >
-              <div>
-                <PlusOutlined />
-                <div style={{ marginTop: 8 }}>Tải lên</div>
+          <Form.Item label='Hình ảnh' required style={{ marginBottom: 12 }}>
+            <div style={{ position: 'relative' }}>
+              <input
+                ref={fileInputRef}
+                type='file'
+                accept='image/*'
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    handleFileSelect(file);
+                  }
+                }}
+              />
+              <div
+                role='button'
+                tabIndex={0}
+                onClick={() => {
+                  fileInputRef.current?.click();
+                }}
+                style={{
+                  display: 'inline-block',
+                  width: '104px',
+                  height: '104px',
+                  border: '1px dashed #d9d9d9',
+                  borderRadius: '8px',
+                  cursor: 'pointer',
+                  textAlign: 'center',
+                  backgroundColor: '#fafafa',
+                  transition: 'border-color 0.3s',
+                  position: 'relative',
+                  overflow: 'hidden',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.borderColor = '#40a9ff';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.borderColor = '#d9d9d9';
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
+              >
+                {previewImage ? (
+                  <>
+                    <img
+                      src={previewImage}
+                      alt='preview'
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        borderRadius: '8px',
+                        display: 'block',
+                      }}
+                    />
+                    <div
+                      role='button'
+                      tabIndex={0}
+                      style={{
+                        position: 'absolute',
+                        top: '4px',
+                        right: '4px',
+                        cursor: 'pointer',
+                        background: 'rgba(0,0,0,0.6)',
+                        color: 'white',
+                        padding: '4px 6px',
+                        borderRadius: '4px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleRemoveImage(e);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          handleRemoveImage(e as any);
+                        }
+                      }}
+                    >
+                      <DeleteOutlined />
+                    </div>
+                  </>
+                ) : (
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      height: '100%',
+                      padding: '8px',
+                    }}
+                  >
+                    <PlusOutlined
+                      style={{ fontSize: '24px', color: '#8c8c8c', marginBottom: '4px' }}
+                    />
+                    <div style={{ fontSize: '12px', color: '#8c8c8c' }}>Chọn ảnh</div>
+                  </div>
+                )}
               </div>
-            </Upload>
+            </div>
+            {selectedFile && (
+              <div style={{ marginTop: 8, fontSize: '12px', color: '#666' }}>
+                Ảnh sẽ được upload khi bạn nhấn{' '}
+                {mode === 'add' ? '&quot;Thêm sản phẩm&quot;' : '&quot;Cập nhật sản phẩm&quot;'}
+              </div>
+            )}
           </Form.Item>
 
           <div className='mt-4 pt-3 border-t'>

@@ -7,6 +7,8 @@ import ProductForm from './ProductForm';
 import apiClient from '~/lib/axios';
 
 export default function ProductsView() {
+  console.log('🎬 ProductsView component rendered');
+
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<AdminProduct>();
@@ -14,20 +16,49 @@ export default function ProductsView() {
   const fetchProducts = useCallback(async () => {
     try {
       const response = await apiClient.get('/api/products');
-      const list = Array.isArray(response.data) ? response.data : response.data?.data || [];
-      const mapped = (list as any[]).map((p: any) => ({
-        id: String(p.ProductID || p._id || p.id || ''),
-        name: p.ProductName || p.name || '',
-        category: p.CategoryName || p.category || '',
-        price: `₫${Number(p.Price || p.price || 0).toLocaleString('vi-VN')}`,
-        stock: Number(p.Stock ?? p.quantity ?? 0),
-        status: p.Status || p.status || 'Có sẵn',
-        rating: `${Number(p.Rating || p.rating || 0)}⭐`,
-        quantity: Number(p.Stock ?? p.quantity ?? 0),
-      }));
+      console.log('📦 API Response:', response.data);
+
+      // Xử lý nhiều trường hợp response format
+      let list: any[] = [];
+      if (Array.isArray(response.data)) {
+        list = response.data;
+      } else if (response.data?.data && Array.isArray(response.data.data)) {
+        list = response.data.data;
+      } else if (response.data?.items && Array.isArray(response.data.items)) {
+        list = response.data.items;
+      } else {
+        console.warn('⚠️ Unexpected response format:', response.data);
+        list = [];
+      }
+
+      // Đảm bảo list là array trước khi map
+      if (!Array.isArray(list)) {
+        console.error('❌ list is not an array:', list);
+        setProducts([]);
+        return;
+      }
+
+      const mapped = list.map((p: any) => {
+        const productImage = p.Image || p.image || '';
+        return {
+          id: String(p.ProductID || p._id || p.id || ''),
+          name: p.ProductName || p.name || '',
+          category: p.CategoryName || p.category || '',
+          price: `₫${Number(p.Price || p.price || 0).toLocaleString('vi-VN')}`,
+          stock: Number(p.Stock ?? p.quantity ?? 0),
+          status: p.Status || p.status || 'Có sẵn',
+          rating: `${Number(p.Rating || p.rating || 0)}⭐`,
+          quantity: Number(p.Stock ?? p.quantity ?? 0),
+          image: productImage, // Map Image từ backend
+          description: p.Description || p.description || '',
+          CategoryID: p.CategoryID || p.categoryId || '',
+        };
+      });
       setProducts(mapped);
     } catch (error) {
+      console.error('❌ Error fetching products:', error);
       message.error('Có lỗi xảy ra khi tải dữ liệu!');
+      setProducts([]); // Đảm bảo set empty array khi có lỗi
     }
   }, []);
 
@@ -36,22 +67,48 @@ export default function ProductsView() {
   }, [fetchProducts]);
 
   const handleSubmit = async (values: Partial<AdminProduct>) => {
+    console.log('🔵 ProductsView.handleSubmit - Received values:', values);
+    console.log('🔵 Image value:', (values as any).image);
+
     // Chuyển sang schema backend
+    const imageUrl = (values as any).image;
+
+    if (!imageUrl) {
+      console.error('❌ ProductsView: Image URL is missing!');
+      message.error('Vui lòng chọn ảnh cho sản phẩm!');
+      return;
+    }
+
     const payload = {
       ProductName: values.name,
       Description: (values as any).description || '',
       Price: Number((values as any).price ?? 0),
       Stock: Number((values as any).quantity ?? (values as any).stock ?? 0),
       Status: values.status || 'Available',
-      Image: (values as any).image,
+      Image: String(imageUrl), // Convert sang string
       CategoryID: (values as any).CategoryID,
     };
-    if (selectedProduct?.id) {
-      await apiClient.patch(`/api/products/${selectedProduct.id}`, payload);
-    } else {
-      await apiClient.post('/api/products', payload);
+
+    console.log('🔵 ProductsView - Payload to API:', payload);
+    try {
+      if (selectedProduct?.id) {
+        await apiClient.patch(`/api/products/${selectedProduct.id}`, payload);
+        message.success('Cập nhật sản phẩm thành công!');
+      } else {
+        await apiClient.post('/api/products', payload);
+        message.success('Thêm sản phẩm thành công!');
+      }
+      await fetchProducts();
+      setModalOpen(false);
+      setSelectedProduct(undefined);
+    } catch (error: any) {
+      console.error('❌ Error in ProductsView.handleSubmit:', error);
+      const errorMsg =
+        error?.response?.data?.error || error?.message || 'Có lỗi xảy ra khi lưu sản phẩm!';
+      message.error(errorMsg);
+      // Không throw error nữa, để ProductForm không show duplicate error message
+      // Modal sẽ không đóng khi có lỗi
     }
-    await fetchProducts();
   };
 
   const handleDeactivate = async (id: string) => {
