@@ -1,8 +1,21 @@
-import { Form, Input, Modal, Upload, message } from 'antd';
-import { RcFile } from 'antd/es/upload';
-import type { AdminProduct } from '~/types/admin';
-import { PlusOutlined } from '@ant-design/icons';
-import { useState } from 'react';
+import { Form, Input, Modal, message, Select } from 'antd';
+import type { AdminProduct, Category } from '~/types/admin';
+import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
+import { useState, useEffect, useRef } from 'react';
+import apiClient, { resolvedBaseURL } from '~/lib/axios';
+
+// Chuẩn hóa URL ảnh về dạng tuyệt đối để luôn hiển thị được preview
+const toAbsoluteUrl = (src?: string): string | undefined => {
+  if (!src) return undefined;
+  try {
+    if (/^https?:\/\//i.test(src)) return src;
+    const base = String(resolvedBaseURL || '').replace(/\/+$/, '');
+    const path = String(src).replace(/^\/+/, '');
+    return `${base}/${path}`;
+  } catch {
+    return src;
+  }
+};
 
 interface ProductFormProps {
   open: boolean;
@@ -19,46 +32,303 @@ export default function ProductForm({
   initialValues,
   title,
 }: ProductFormProps) {
+  console.log('🎬 ProductForm component rendered, open:', open);
+
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
-  const [imageUrl, setImageUrl] = useState<string>();
+  const [imageUrl, setImageUrl] = useState<string>(); // URL ảnh đã upload (từ server)
+  const [previewImage, setPreviewImage] = useState<string>(); // Preview ảnh local trước khi upload
+  const [selectedFile, setSelectedFile] = useState<File | null>(null); // File được chọn
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false); // Tránh double submit
+  const fileInputRef = useRef<HTMLInputElement>(null); // Ref cho file input
 
-  const beforeUpload = (file: RcFile) => {
+  // Fetch categories từ API
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const response = await apiClient.get('/api/categories');
+        let categoryList: Category[] = [];
+        const data = response.data;
+
+        if (Array.isArray(data)) {
+          categoryList = data;
+        } else if (data?.data && Array.isArray(data.data)) {
+          categoryList = data.data;
+        } else if (data?.items && Array.isArray(data.items)) {
+          categoryList = data.items;
+        }
+
+        // Đảm bảo categoryList luôn là array
+        if (!Array.isArray(categoryList)) {
+          console.warn('⚠️ Categories response is not an array:', categoryList);
+          categoryList = [];
+        }
+
+        setCategories(categoryList);
+      } catch (error) {
+        console.error('Error fetching categories from API:', error);
+        message.error('Không thể tải danh sách danh mục từ API');
+        setCategories([]); // Set empty array nếu lỗi
+      }
+    };
+
+    if (open) {
+      fetchCategories();
+    }
+  }, [open]);
+
+  // Khởi tạo preview image ngay khi mở form (không cần đợi categories)
+  useEffect(() => {
+    if (open && initialValues?.image) {
+      const imgUrl = initialValues.image;
+      if (typeof imgUrl === 'string' && imgUrl.trim() !== '') {
+        const abs = toAbsoluteUrl(imgUrl);
+        setImageUrl(abs);
+        setPreviewImage(abs); // Hiển thị ảnh cũ khi sửa
+      }
+    } else if (open && !initialValues) {
+      // Reset khi thêm mới
+      setImageUrl(undefined);
+      setPreviewImage(undefined);
+    }
+  }, [open, initialValues]);
+
+  // Khởi tạo form values sau khi categories đã được load
+  useEffect(() => {
+    if (open && categories.length > 0) {
+      if (initialValues) {
+        // Set form values với CategoryID được convert sang string
+        // Đảm bảo CategoryID match với value trong Select
+        let categoryId: string | undefined = initialValues.CategoryID
+          ? String(initialValues.CategoryID)
+          : undefined;
+        if (categoryId) {
+          // Kiểm tra xem categoryId có tồn tại trong categories không
+          const categoryExists = categories.some((cat) => String(cat.CategoryID) === categoryId);
+          if (!categoryExists && categories.length > 0) {
+            console.warn('⚠️ CategoryID not found in categories:', categoryId);
+            // Thử tìm theo case-insensitive hoặc partial match
+            const matchedCategory = categories.find(
+              (cat) =>
+                String(cat.CategoryID).toLowerCase() === categoryId!.toLowerCase() ||
+                String(cat.CategoryID) === categoryId,
+            );
+            if (matchedCategory) {
+              categoryId = String(matchedCategory.CategoryID);
+            }
+          }
+        }
+
+        const formValues: any = {
+          name: initialValues.name || '',
+          CategoryID: categoryId || undefined,
+          price: initialValues.price ? String(initialValues.price).replace(/[₫,]/g, '') : '',
+          quantity: initialValues.quantity ?? initialValues.stock ?? '',
+          description: initialValues.description || '',
+        };
+        console.log('🔵 Setting form values:', formValues);
+        console.log(
+          '🔵 Available categories:',
+          categories.map((c) => ({ id: c.CategoryID, name: c.CategoryName })),
+        );
+        form.setFieldsValue(formValues);
+      } else {
+        // Reset form khi thêm mới
+        form.resetFields();
+      }
+
+      // Reset file selection khi mở form
+      setSelectedFile(null);
+      setIsSubmitting(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  }, [open, categories, initialValues, form]);
+
+  // Reset tất cả khi đóng modal
+  useEffect(() => {
+    if (!open) {
+      form.resetFields();
+      setImageUrl(undefined);
+      setPreviewImage(undefined);
+      setSelectedFile(null);
+      setIsSubmitting(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  }, [open, form]);
+
+  const beforeUpload = (file: File): boolean => {
+    console.log('📸 beforeUpload called with file:', file.name, file.size, file.type);
+
     const isImage = file.type.startsWith('image/');
     if (!isImage) {
-      message.error('You can only upload image files!');
+      console.error('❌ File is not an image:', file.type);
+      message.error('Chỉ được phép tải lên file hình ảnh!');
+      return false;
     }
-    return isImage;
+    const isLt5M = file.size / 1024 / 1024 < 5;
+    if (!isLt5M) {
+      console.error('❌ File too large:', file.size);
+      message.error('Kích thước file phải nhỏ hơn 5MB!');
+      return false;
+    }
+
+    // Lưu file và tạo preview URL
+    console.log('✅ File validated, saving to state');
+    setSelectedFile(file);
+    setImageUrl(undefined); // Reset URL cũ khi chọn ảnh mới
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      console.log('🖼️ Preview image set');
+      setPreviewImage(e.target?.result as string);
+    };
+    reader.onerror = (error) => {
+      console.error('❌ Error reading file:', error);
+    };
+    reader.readAsDataURL(file);
+
+    console.log('📸 beforeUpload returning false (no auto upload)');
+    return false; // Không upload ngay, sẽ upload khi submit form
   };
 
   const handleSubmit = async (values: Partial<AdminProduct>) => {
+    // Log ngay từ đầu để đảm bảo function được gọi
+    console.log('🚀 ========== handleSubmit STARTED ==========');
+    console.log('🚀 handleSubmit called with values:', values);
+    console.log('🚀 Current state - imageUrl:', imageUrl);
+    console.log('🚀 Current state - selectedFile:', selectedFile?.name);
+    console.log('🚀 Current state - isSubmitting:', isSubmitting);
+
+    // Tránh double submit
+    if (isSubmitting) {
+      console.warn('⚠️ Already submitting, ignoring duplicate call');
+      return;
+    }
+
     try {
+      setIsSubmitting(true);
       setLoading(true);
-      await onSubmit({
+
+      console.log('🔍 handleSubmit - After set state:', {
+        imageUrl,
+        selectedFile: selectedFile?.name,
+        initialValuesImage: initialValues?.image,
+      });
+
+      let finalImageUrl: string | undefined =
+        imageUrl || (initialValues?.image as string | undefined);
+
+      // Nếu có file mới được chọn, upload ảnh trước
+      if (selectedFile) {
+        console.log('📤 Uploading file:', selectedFile.name);
+        try {
+          message.loading({ content: 'Đang tải lên hình ảnh...', key: 'uploading', duration: 0 });
+
+          const formData = new FormData();
+          formData.append('file', selectedFile);
+
+          const uploadResponse = await apiClient.post('/api/products/upload/', formData, {
+            headers: {
+              'Content-Type': 'multipart/form-data',
+              Authorization: `Bearer ${localStorage.getItem('access_token') || ''}`,
+            },
+          });
+
+          console.log('📥 Upload response:', uploadResponse.data);
+
+          if (uploadResponse.data?.url) {
+            finalImageUrl = String(uploadResponse.data.url);
+            console.log('✅ Got image URL from upload:', finalImageUrl);
+            // Set state để lần sau nếu submit lại vẫn có URL
+            setImageUrl(finalImageUrl);
+            // Xóa selectedFile sau khi upload thành công để tránh upload lại
+            setSelectedFile(null);
+            message.destroy('uploading');
+            message.success('Tải lên hình ảnh thành công!');
+          } else {
+            console.error('❌ No URL in response:', uploadResponse.data);
+            message.destroy('uploading');
+            message.error('Không thể lấy URL hình ảnh từ server!');
+            setLoading(false);
+            setIsSubmitting(false);
+            return;
+          }
+        } catch (uploadError: any) {
+          console.error('❌ Upload error:', uploadError);
+          message.destroy('uploading');
+          message.error(uploadError?.response?.data?.error || 'Lỗi khi upload ảnh!');
+          setLoading(false);
+          return;
+        }
+      } else {
+        console.log('⚠️ No selectedFile, using imageUrl or initialValues');
+      }
+
+      // Kiểm tra nếu chưa có ảnh
+      if (!finalImageUrl) {
+        console.error('❌ No image URL available!');
+        message.error('Vui lòng tải lên hình ảnh sản phẩm!');
+        setLoading(false);
+        return;
+      }
+
+      // Submit thông tin sản phẩm với URL ảnh
+      const submitData = {
         ...values,
-        image: imageUrl || initialValues?.image,
+        image: finalImageUrl, // Đảm bảo image URL được truyền
         status: values.status || initialValues?.status || 'Hoạt động',
         quantity: (values as any).quantity ?? (values as any).stock ?? 0,
-      });
+        CategoryID: (values as any).CategoryID || initialValues?.CategoryID,
+      };
+
+      console.log('📤 Submitting data with image:', submitData.image);
+      console.log('📤 Full submitData:', JSON.stringify(submitData, null, 2));
+
+      // Đảm bảo image có giá trị trước khi submit
+      if (!submitData.image) {
+        console.error('❌ CRITICAL: submitData.image is undefined!');
+        message.error('Lỗi: Không có URL ảnh để lưu!');
+        setLoading(false);
+        return;
+      }
+
+      // Gọi onSubmit (ProductsView.handleSubmit) - nó sẽ handle message và đóng modal
+      await onSubmit(submitData);
+
+      // Nếu đến đây mà không có lỗi, nghĩa là submit thành công
+      // Reset tất cả state sau khi submit thành công
       form.resetFields();
       setImageUrl(undefined);
-      onClose();
-      message.success('Lưu sản phẩm thành công!');
-    } catch (error) {
-      message.error('Có lỗi xảy ra, vui lòng thử lại!');
+      setPreviewImage(undefined);
+      setSelectedFile(null);
+      // Không cần gọi onClose() vì ProductsView đã đóng modal
+      // Không show message ở đây, để ProductsView handle message
+    } catch (error: any) {
+      // Error đã được handle trong ProductsView.handleSubmit
+      // Không cần show duplicate error message
+      console.error('❌ Error caught in ProductForm (already handled in ProductsView):', error);
     } finally {
       setLoading(false);
+      setIsSubmitting(false);
     }
   };
 
-  const handleChange = async (info: any) => {
-    if (info.file.status === 'uploading') {
-      setLoading(true);
-      return;
-    }
-    if (info.file.status === 'done') {
-      setLoading(false);
-      setImageUrl(info.file.response.url);
+  // Xóa ảnh đã chọn
+  const handleRemoveImage = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setSelectedFile(null);
+    if (!initialValues?.image) {
+      setImageUrl(undefined);
+      setPreviewImage(undefined);
+    } else {
+      const imgUrl = initialValues.image;
+      if (typeof imgUrl === 'string') {
+        setPreviewImage(imgUrl);
+      }
     }
   };
 
@@ -70,15 +340,52 @@ export default function ProductForm({
       okText='Lưu'
       cancelText='Hủy'
       confirmLoading={loading}
-      onOk={() => form.submit()}
+      onOk={async () => {
+        console.log('🔘 Modal onOk clicked');
+        try {
+          await form.validateFields();
+          form.submit();
+        } catch (error) {
+          console.error('❌ Form validation failed:', error);
+        }
+      }}
     >
-      <Form form={form} layout='vertical' initialValues={initialValues} onFinish={handleSubmit}>
+      <Form
+        form={form}
+        layout='vertical'
+        onFinish={handleSubmit}
+        onFinishFailed={() => {
+          message.error('Vui lòng điền đầy đủ thông tin!');
+        }}
+      >
         <Form.Item
           name='name'
           label='Tên sản phẩm'
           rules={[{ required: true, message: 'Vui lòng nhập tên sản phẩm!' }]}
         >
           <Input placeholder='Nhập tên sản phẩm' />
+        </Form.Item>
+        <Form.Item
+          name='CategoryID'
+          label='Danh mục'
+          rules={[{ required: true, message: 'Vui lòng chọn danh mục!' }]}
+        >
+          <Select placeholder='Chọn danh mục'>
+            {Array.isArray(categories) && categories.length > 0 ? (
+              categories.map((category) => (
+                <Select.Option
+                  key={String(category.CategoryID)}
+                  value={String(category.CategoryID)}
+                >
+                  {category.CategoryName}
+                </Select.Option>
+              ))
+            ) : (
+              <Select.Option value='' disabled>
+                Đang tải danh mục...
+              </Select.Option>
+            )}
+          </Select>
         </Form.Item>
         <Form.Item
           name='price'
@@ -101,27 +408,121 @@ export default function ProductForm({
         >
           <Input.TextArea rows={4} placeholder='Nhập mô tả sản phẩm' />
         </Form.Item>
-        <Form.Item label='Hình ảnh' required>
-          <Upload
-            name='file'
-            listType='picture-card'
-            showUploadList={false}
-            action={`${import.meta.env.VITE_API_BASE_URL}/products/upload/`}
-            beforeUpload={beforeUpload}
-            onChange={handleChange}
-            headers={{
-              Authorization: `Bearer ${localStorage.getItem('access_token') || ''}`,
-            }}
-          >
-            {imageUrl ? (
-              <img src={imageUrl} alt='avatar' style={{ width: '100%' }} />
-            ) : (
-              <div>
-                <PlusOutlined />
-                <div style={{ marginTop: 8 }}>Tải lên</div>
-              </div>
-            )}
-          </Upload>
+        <Form.Item label='Hình ảnh' required tooltip='Vui lòng chọn ảnh sản phẩm (chỉ 1 ảnh)'>
+          <div style={{ position: 'relative' }}>
+            <input
+              ref={fileInputRef}
+              type='file'
+              accept='image/*'
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  beforeUpload(file);
+                }
+              }}
+            />
+            <div
+              role='button'
+              tabIndex={0}
+              onClick={() => {
+                fileInputRef.current?.click();
+              }}
+              style={{
+                display: 'inline-block',
+                width: '104px',
+                height: '104px',
+                border: '1px dashed #d9d9d9',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                textAlign: 'center',
+                backgroundColor: '#fafafa',
+                transition: 'border-color 0.3s',
+                position: 'relative',
+                overflow: 'hidden',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.borderColor = '#40a9ff';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.borderColor = '#d9d9d9';
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  fileInputRef.current?.click();
+                }
+              }}
+            >
+              {previewImage ? (
+                <>
+                  <img
+                    src={previewImage}
+                    alt='preview'
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      borderRadius: '8px',
+                      display: 'block',
+                    }}
+                  />
+                  <div
+                    role='button'
+                    tabIndex={0}
+                    style={{
+                      position: 'absolute',
+                      top: '4px',
+                      right: '4px',
+                      cursor: 'pointer',
+                      background: 'rgba(0,0,0,0.6)',
+                      color: 'white',
+                      padding: '4px 6px',
+                      borderRadius: '4px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleRemoveImage(e as any);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleRemoveImage(e as any);
+                      }
+                    }}
+                  >
+                    <DeleteOutlined />
+                  </div>
+                </>
+              ) : (
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    height: '100%',
+                    padding: '8px',
+                  }}
+                >
+                  <PlusOutlined
+                    style={{ fontSize: '24px', color: '#8c8c8c', marginBottom: '4px' }}
+                  />
+                  <div style={{ fontSize: '12px', color: '#8c8c8c' }}>Chọn ảnh</div>
+                </div>
+              )}
+            </div>
+          </div>
+          {selectedFile && (
+            <div style={{ marginTop: 8, fontSize: '12px', color: '#666' }}>
+              Ảnh sẽ được upload khi bạn nhấn &quot;Lưu&quot;
+            </div>
+          )}
         </Form.Item>
       </Form>
     </Modal>

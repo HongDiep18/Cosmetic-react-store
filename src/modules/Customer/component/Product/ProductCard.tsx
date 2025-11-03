@@ -1,13 +1,24 @@
 import { Link } from 'react-router-dom';
 import type { Product } from '~/types/product';
+import { useCart } from '../../context/CartContext';
 
 interface ProductCardProps {
   product: Product;
 }
 
-// Note: ProductCard chỉ nhận dữ liệu qua props và không gọi Hook ngoài component
-
 export function ProductCard({ product }: ProductCardProps) {
+  const { addToCart } = useCart();
+
+  const handleAddToCart = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (product.Stock <= 0) {
+      return;
+    }
+
+    addToCart(product, 1);
+  };
   const discountPercent = product.OriginalPrice
     ? Math.round(((product.OriginalPrice - product.Price) / product.OriginalPrice) * 100)
     : 0;
@@ -59,8 +70,12 @@ export function ProductCard({ product }: ProductCardProps) {
       </div>
 
       <div className='p-4 pt-0'>
-        <button className='w-full px-3 py-2 text-sm rounded-md bg-gray-900 text-white hover:bg-gray-800'>
-          Thêm vào giỏ
+        <button
+          onClick={handleAddToCart}
+          disabled={product.Stock <= 0}
+          className='w-full px-3 py-2 text-sm rounded-md bg-gray-900 text-white hover:bg-gray-800 disabled:bg-gray-400 disabled:cursor-not-allowed'
+        >
+          {product.Stock > 0 ? 'Thêm vào giỏ' : 'Hết hàng'}
         </button>
       </div>
     </div>

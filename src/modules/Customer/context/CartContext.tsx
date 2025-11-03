@@ -1,0 +1,144 @@
+import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import type { CartItem, Product } from '~/types/product';
+import { message } from 'antd';
+
+interface CartContextType {
+  cartItems: CartItem[];
+  addToCart: (product: Product, quantity?: number) => void;
+  removeFromCart: (productId: string) => void;
+  updateQuantity: (productId: string, quantity: number) => void;
+  clearCart: () => void;
+  getTotalItems: () => number;
+  getTotalPrice: () => number;
+}
+
+const CartContext = createContext<CartContextType | undefined>(undefined);
+
+const CART_STORAGE_KEY = 'cosmetic_cart';
+
+export function CartProvider({ children }: { children: ReactNode }) {
+  const [cartItems, setCartItems] = useState<CartItem[]>(() => {
+    // Load từ localStorage khi component mount
+    try {
+      const stored = localStorage.getItem(CART_STORAGE_KEY);
+      if (stored) {
+        return JSON.parse(stored);
+      }
+    } catch (error) {
+      console.error('Error loading cart from localStorage:', error);
+    }
+    return [];
+  });
+
+  // Lưu vào localStorage mỗi khi cartItems thay đổi
+  useEffect(() => {
+    try {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems));
+    } catch (error) {
+      console.error('Error saving cart to localStorage:', error);
+    }
+  }, [cartItems]);
+
+  const addToCart = (product: Product, quantity = 1) => {
+    setCartItems((prevItems) => {
+      // Kiểm tra xem sản phẩm đã có trong giỏ hàng chưa
+      const existingItem = prevItems.find((item) => item.Product.ProductID === product.ProductID);
+
+      if (existingItem) {
+        // Nếu đã có, tăng số lượng
+        const newQuantity = existingItem.Quantity + quantity;
+        if (newQuantity > product.Stock) {
+          message.warning(`Số lượng vượt quá tồn kho. Còn ${product.Stock} sản phẩm.`);
+          return prevItems;
+        }
+        message.success(`Đã cập nhật số lượng sản phẩm trong giỏ hàng`);
+        return prevItems.map((item) =>
+          item.Product.ProductID === product.ProductID ? { ...item, Quantity: newQuantity } : item,
+        );
+      } else {
+        // Nếu chưa có, thêm mới
+        if (quantity > product.Stock) {
+          message.warning(`Số lượng vượt quá tồn kho. Còn ${product.Stock} sản phẩm.`);
+          return prevItems;
+        }
+        message.success('Đã thêm sản phẩm vào giỏ hàng!');
+        return [...prevItems, { Product: product, Quantity: quantity }];
+      }
+    });
+  };
+
+  const removeFromCart = (productId: string) => {
+    setCartItems((prevItems) => prevItems.filter((item) => item.Product.ProductID !== productId));
+    message.success('Đã xóa sản phẩm khỏi giỏ hàng');
+  };
+
+  const updateQuantity = (productId: string, quantity: number) => {
+    if (quantity <= 0) {
+      removeFromCart(productId);
+      return;
+    }
+
+    setCartItems((prevItems) => {
+      return prevItems.map((item) => {
+        if (item.Product.ProductID === productId) {
+          if (quantity > item.Product.Stock) {
+            message.warning(`Số lượng vượt quá tồn kho. Còn ${item.Product.Stock} sản phẩm.`);
+            return item;
+          }
+          return { ...item, Quantity: quantity };
+        }
+        return item;
+      });
+    });
+  };
+
+  const clearCart = () => {
+    setCartItems([]);
+    message.success('Đã xóa tất cả sản phẩm khỏi giỏ hàng');
+  };
+
+  const getTotalItems = () => {
+    return cartItems.reduce((total, item) => total + item.Quantity, 0);
+  };
+
+  const getTotalPrice = () => {
+    return cartItems.reduce((total, item) => total + item.Product.Price * item.Quantity, 0);
+  };
+
+  return (
+    <CartContext.Provider
+      value={{
+        cartItems,
+        addToCart,
+        removeFromCart,
+        updateQuantity,
+        clearCart,
+        getTotalItems,
+        getTotalPrice,
+      }}
+    >
+      {children}
+    </CartContext.Provider>
+  );
+}
+
+export function useCart() {
+  const context = useContext(CartContext);
+  if (context === undefined) {
+    // Trả về giá trị mặc định thay vì throw error để có thể dùng ngoài CartProvider
+    return {
+      cartItems: [],
+      // eslint-disable-next-line @typescript-eslint/no-empty-function
+      addToCart: () => {},
+      // eslint-disable-next-line @typescript-eslint/no-empty-function
+      removeFromCart: () => {},
+      // eslint-disable-next-line @typescript-eslint/no-empty-function
+      updateQuantity: () => {},
+      // eslint-disable-next-line @typescript-eslint/no-empty-function
+      clearCart: () => {},
+      getTotalItems: () => 0,
+      getTotalPrice: () => 0,
+    };
+  }
+  return context;
+}
