@@ -1,6 +1,7 @@
 import { ShipmentStatus } from '~/types/shipment';
 
 export interface Product {
+  _id?: string;
   ProductID: string;
   ProductName: string;
   Brand?: string | null;

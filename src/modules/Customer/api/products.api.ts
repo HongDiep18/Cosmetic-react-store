@@ -1,5 +1,22 @@
 import apiClient from '~/lib/axios';
-import { Product } from '~/types/product';
+import type { Product } from '~/types/product';
+
+type RawProduct = Record<string, any>;
+
+// Normalize any backend product shape into our frontend `Product` shape.
+// This accepts fields like `_id`, `ProductID`, `id`, `productId`, `ProductId`.
+function normalizeProduct(raw: RawProduct): Product {
+  const resolvedId = raw._id || raw.ProductID || raw.id || raw.productId || raw.ProductId || null;
+
+  // Copy raw fields, but ensure ProductID and _id are set consistently.
+  const normalized: Product & { _id?: string } = {
+    ...raw,
+    ProductID: raw.ProductID ?? resolvedId ?? '',
+    _id: raw._id ?? resolvedId ?? undefined,
+  } as any;
+
+  return normalized as Product;
+}
 
 export async function getProducts(): Promise<Product[]> {
   try {
@@ -35,18 +52,19 @@ export async function getProducts(): Promise<Product[]> {
     if (Array.isArray(response)) {
       // Fallback: nếu backend chưa update, response là array
       console.log('📦 Response is array, using directly');
-      productList = response as Product[];
+      productList = (response as RawProduct[]).map(normalizeProduct);
       return productList;
     } else if (response?.data && Array.isArray(response.data)) {
       // Format mới: { data: [], total, page, limit, totalPages }
-      console.log('📦 Response format: { data, total, page, limit, totalPages }');
-      productList = response.data as Product[];
+      console.log('📦 Response format:', response);
+      productList = (response.data as RawProduct[]).map(normalizeProduct);
+      console.log('🔍 First product after transform:', productList[0]);
       totalPages = response.totalPages || 1;
       console.log(`📄 Total pages: ${totalPages}, Current products: ${productList.length}`);
     } else if (response?.items && Array.isArray(response.items)) {
       // Format khác: { items: [] }
       console.log('📦 Response format: { items }');
-      productList = response.items as Product[];
+      productList = (response.items as RawProduct[]).map(normalizeProduct);
       totalPages = response.totalPages || 1;
     } else {
       console.warn('⚠️ Unexpected products payload shape:', response);
@@ -69,11 +87,11 @@ export async function getProducts(): Promise<Product[]> {
       additionalResponses.forEach((resp) => {
         const respData = resp.data;
         if (Array.isArray(respData)) {
-          productList.push(...(respData as Product[]));
+          productList.push(...(respData as RawProduct[]).map(normalizeProduct));
         } else if (respData?.data && Array.isArray(respData.data)) {
-          productList.push(...(respData.data as Product[]));
+          productList.push(...(respData.data as RawProduct[]).map(normalizeProduct));
         } else if (respData?.items && Array.isArray(respData.items)) {
-          productList.push(...(respData.items as Product[]));
+          productList.push(...(respData.items as RawProduct[]).map(normalizeProduct));
         }
       });
 
@@ -82,6 +100,8 @@ export async function getProducts(): Promise<Product[]> {
       console.log(`✅ Single page loaded. Total products: ${productList.length}`);
     }
 
+    // Remove any items that still don't have a usable ID to avoid navigation failures
+    productList = productList.filter((p) => !!(p.ProductID || (p as any)._id));
     return productList;
   } catch (error: any) {
     console.error('❌ Error fetching products:', error);
@@ -101,5 +121,17 @@ export async function getProducts(): Promise<Product[]> {
     }
 
     return [];
+  }
+}
+
+export async function getProductById(id: string): Promise<Product> {
+  try {
+    console.log('🔄 Fetching product details for:', id);
+    const { data } = await apiClient.get<RawProduct>(`/api/products/${id}`);
+    console.log('✅ Product details received (raw):', data);
+    return normalizeProduct(data);
+  } catch (error: any) {
+    console.error('❌ Error fetching product details:', error);
+    throw error;
   }
 }

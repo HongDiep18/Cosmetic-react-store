@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router-dom';
 import CustomerPage from '~/modules/Customer/CustomerPage';
 import ProductsPage from '~/modules/Customer/component/Product/ProductPage';
+import ProductDetail from '~/modules/Customer/component/Product/ProductDetail';
 import CartPage from '~/modules/Customer/component/Cart';
 import CheckoutPage from '~/modules/Customer/component/Checkout';
 import ProfilePage from '~/modules/Customer/component/Profile';
@@ -26,6 +27,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <HomeView /> },
       { path: '/products', element: <ProductsPage /> },
+      { path: '/products/:productId', element: <ProductDetail /> },
       { path: '/cart', element: <CartPage /> },
       { path: '/checkout', element: <CheckoutPage /> },
       {
