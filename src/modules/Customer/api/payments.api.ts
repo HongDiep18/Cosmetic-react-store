@@ -3,7 +3,6 @@ import apiClient from '~/lib/axios';
 /* ==== TYPES ==== */
 export interface OrderItem {
   ProductID: string;
-  ProductName: string;
   Quantity: number;
   Price: number;
 }
@@ -17,7 +16,7 @@ export interface CreateOrderPayload {
 
 /** Response trả về từ server khi tạo đơn hàng */
 export interface OrderResponse {
-  OrderID: string;
+  _id: string;
   UserID: string;
   Items: OrderItem[];
   ShippingAddress: string;
@@ -31,7 +30,7 @@ export interface OrderResponse {
 /** Payload gửi lên khi tạo thanh toán */
 export interface CreatePaymentPayload {
   OrderID: string;
-  PaymentMethod: 'COD' | 'BankTransfer';
+  PaymentMethod: 'COD' | 'Bank Transfer';
   Amount: number;
 }
 
@@ -42,6 +41,7 @@ export interface PaymentResponse {
   PaymentMethod: 'COD' | 'BankTransfer';
   Amount: number;
   Status: 'Pending' | 'Completed' | 'Failed';
+  PaymentDate: Date;
   CreatedAt: string;
   UpdatedAt: string;
 }
@@ -49,10 +49,12 @@ export interface PaymentResponse {
 /* ==== API FUNCTIONS ==== */
 export async function createOrder(data: CreateOrderPayload): Promise<OrderResponse> {
   const res = await apiClient.post('/api/orders', data);
+
   return res.data;
 }
 
 export async function createPayment(data: CreatePaymentPayload): Promise<PaymentResponse> {
   const res = await apiClient.post('/api/payments', data);
+  console.log('PaymentResponse', res.data);
   return res.data;
 }
