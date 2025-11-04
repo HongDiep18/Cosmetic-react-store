@@ -285,6 +285,7 @@ const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: Produc
               <input
                 ref={fileInputRef}
                 type='file'
+                aria-label='Upload sản phẩm'
                 accept='image/*'
                 style={{ display: 'none' }}
                 onChange={(e) => {

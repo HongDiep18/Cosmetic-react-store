@@ -135,3 +135,16 @@ export async function getProductById(id: string): Promise<Product> {
     throw error;
   }
 }
+
+export async function updateProductStock(productId: string, newStock: number) {
+  try {
+    const res = await apiClient.patch(`/api/products/${productId}/stock`, {
+      stock: newStock,
+    });
+    console.log(`✅ Updated stock for ${productId}: ${newStock}`);
+    return res.data;
+  } catch (error: any) {
+    console.error(`❌ Error updating stock for ${productId}:`, error);
+    throw error;
+  }
+}

@@ -1,19 +1,18 @@
 import type React from 'react';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { mockProducts } from '~/data/mockData';
-import type { CartItem } from '~/types/product';
+// import { mockProducts } from '~/data/mockData';
+// import type { CartItem } from '~/types/product';
+import { apiMe } from '~/modules/Auth/api/auth.api';
+import { createOrder, createPayment } from '~/modules/Customer/api/payments.api';
+import { updateProductStock } from '~/modules/Customer/api/products.api';
+import type { CreateOrderPayload, CreatePaymentPayload } from '~/modules/Customer/api/payments.api';
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
 
-  // Mock cart data
-  const cartItems: CartItem[] = [
-    { Product: mockProducts[0], Quantity: 2 },
-    { Product: mockProducts[1], Quantity: 1 },
-  ];
-
+  const [cartItems, setCartItems] = useState<any[]>([]);
   const [formData, setFormData] = useState({
     FullName: '',
     Phone: '',
@@ -22,33 +21,96 @@ export default function CheckoutPage() {
     Note: '',
   });
 
-  const [paymentMethod, setPaymentMethod] = useState('cod');
+  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'bank'>('cod');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const shippingFee = 30000;
   const subtotal = cartItems.reduce((sum, item) => sum + item.Product.Price * item.Quantity, 0);
   const total = subtotal + shippingFee;
 
+  // 🔹 Lấy thông tin user
+  useEffect(() => {
+    const fetchUser = async () => {
+      try {
+        const user = await apiMe();
+        setFormData({
+          FullName: user.FullName || '',
+          Phone: user.Phone || '',
+          Email: user.Email || '',
+          Address: user.Address || '',
+          Note: '',
+        });
+      } catch (err) {
+        console.error('❌ Lỗi lấy thông tin user:', err);
+      }
+    };
+    fetchUser();
+  }, []);
+
+  // 🔹 Lấy giỏ hàng từ localStorage
+  useEffect(() => {
+    const storedCart = localStorage.getItem('cosmetic_cart');
+    if (storedCart) {
+      try {
+        setCartItems(JSON.parse(storedCart));
+      } catch (e) {
+        console.error('Giỏ hàng lỗi định dạng:', e);
+      }
+    }
+  }, []);
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
+  // 🔹 Xử lý thanh toán
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
 
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    try {
+      // 1️⃣ Tạo đơn hàng
+      const orderPayload: CreateOrderPayload = {
+        ShippingAddress: formData.Address,
+        Note: formData.Note,
+        Items: cartItems.map((item) => ({
+          ProductID: item.Product.ProductID,
+          ProductName: item.Product.Name,
+          Quantity: item.Quantity,
+          Price: item.Product.Price,
+        })),
+      };
 
-    console.log('Order submitted:', {
-      ...formData,
-      paymentMethod,
-      items: cartItems,
-      total,
-    });
+      console.log('orderPayload', orderPayload);
 
-    // Redirect to success page or profile
-    navigate('/profile?tab=orders&success=true');
+      const order = await createOrder(orderPayload);
+      console.log('✅ Order created:', order);
+
+      // 2️⃣ Tạo thanh toán
+      const paymentPayload: CreatePaymentPayload = {
+        OrderID: order.OrderID,
+        PaymentMethod: paymentMethod === 'cod' ? 'COD' : 'BankTransfer',
+        Amount: total,
+      };
+
+      const payment = await createPayment(paymentPayload);
+      console.log('✅ Payment created:', payment);
+
+      // 3️⃣ Trừ tồn kho
+      for (const item of cartItems) {
+        const newStock = item.Product.Stock - item.Quantity;
+        await updateProductStock(item.Product.ProductID, newStock);
+      }
+
+      // 🧹 Xóa giỏ hàng & chuyển hướng
+      localStorage.removeItem('cosmetic_cart');
+      navigate('/profile?tab=orders&success=true');
+    } catch (err) {
+      console.error('❌ Lỗi khi đặt hàng:', err);
+      alert('Có lỗi xảy ra khi đặt hàng. Vui lòng thử lại!');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -59,6 +121,7 @@ export default function CheckoutPage() {
         <form onSubmit={handleSubmit}>
           <div className='grid grid-cols-1 lg:grid-cols-3 gap-8'>
             <div className='lg:col-span-2 space-y-6'>
+              {/* Thông tin giao hàng */}
               <div className='border rounded-lg bg-white'>
                 <div className='px-6 pt-6 font-semibold'>Thông tin giao hàng</div>
                 <div className='p-6 space-y-4'>
@@ -72,6 +135,7 @@ export default function CheckoutPage() {
                         name='fullName'
                         className='w-full h-9 px-3 border rounded-md'
                         value={formData.FullName}
+                        readOnly
                         onChange={handleInputChange}
                         placeholder='Nguyễn Văn A'
                         required
@@ -85,6 +149,7 @@ export default function CheckoutPage() {
                         id='phone'
                         name='Phone'
                         type='tel'
+                        readOnly
                         className='w-full h-9 px-3 border rounded-md'
                         value={formData.Phone}
                         onChange={handleInputChange}
@@ -102,6 +167,7 @@ export default function CheckoutPage() {
                       id='email'
                       name='Email'
                       type='email'
+                      readOnly
                       className='w-full h-9 px-3 border rounded-md'
                       value={formData.Email}
                       onChange={handleInputChange}
@@ -116,6 +182,7 @@ export default function CheckoutPage() {
                     <textarea
                       id='address'
                       name='Address'
+                      readOnly
                       className='w-full px-3 py-2 border rounded-md'
                       value={formData.Address}
                       onChange={handleInputChange}
@@ -142,6 +209,7 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
+              {/* Phương thức thanh toán */}
               <div className='border rounded-lg bg-white'>
                 <div className='px-6 pt-6 font-semibold'>Phương thức thanh toán</div>
                 <div className='p-6 space-y-3'>
@@ -198,6 +266,7 @@ export default function CheckoutPage() {
               </div>
             </div>
 
+            {/* Chi tiết đơn hàng */}
             <div className='lg:col-span-1'>
               <div className='sticky top-20 border rounded-lg bg-white'>
                 <div className='px-6 pt-6 font-semibold'>Đơn hàng của bạn</div>
@@ -205,7 +274,7 @@ export default function CheckoutPage() {
                   <div className='space-y-3'>
                     {cartItems.map((item) => (
                       <div key={item.Product.ProductID} className='flex gap-3'>
-                        <div className='w-16 h-16 rounded-md overflow-hidden bg-gray-100 flex-shrink-0'>
+                        <div className='w-16 h-16 rounded-md overflow-hidden bg-gray-100 flex-shrink-0 relative'>
                           <img
                             src={item.Product.Image || ''}
                             alt={item.Product.ProductName}
@@ -221,7 +290,7 @@ export default function CheckoutPage() {
                             {item.Product.ProductName}
                           </p>
                           <p className='text-sm text-gray-600'>
-                            {item.Product.Price.toLocaleString('vi-VN')}₫
+                            {item.Product.Price.toLocaleString('vi-VN')}₫ * {item.Quantity}
                           </p>
                         </div>
                         <div className='text-right flex-shrink-0'>

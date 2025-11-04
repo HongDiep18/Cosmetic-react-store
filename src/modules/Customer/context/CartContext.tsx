@@ -56,11 +56,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
           item.Product.ProductID === product.ProductID ? { ...item, Quantity: newQuantity } : item,
         );
       } else {
-        // Nếu chưa có, thêm mới
         if (quantity > product.Stock) {
           message.warning(`Số lượng vượt quá tồn kho. Còn ${product.Stock} sản phẩm.`);
           return prevItems;
         }
+        // Nếu chưa có, thêm mới
         message.success('Đã thêm sản phẩm vào giỏ hàng!');
         return [...prevItems, { Product: product, Quantity: quantity }];
       }

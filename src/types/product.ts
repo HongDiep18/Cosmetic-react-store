@@ -26,6 +26,12 @@ export interface CartItem {
   Quantity: number;
 }
 
+export interface CartItemLoalStorage {
+  _id?: string;
+  Product: Product;
+  Quantity: number;
+}
+
 export interface Review {
   ReviewID: string;
   ProductID: string;
