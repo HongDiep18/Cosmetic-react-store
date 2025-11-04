@@ -138,8 +138,8 @@ export async function getProductById(id: string): Promise<Product> {
 
 export async function updateProductStock(productId: string, newStock: number) {
   try {
-    const res = await apiClient.patch(`/api/products/${productId}/stock`, {
-      stock: newStock,
+    const res = await apiClient.put(`/api/products/${productId}/stock`, {
+      quantity: newStock,
     });
     console.log(`✅ Updated stock for ${productId}: ${newStock}`);
     return res.data;

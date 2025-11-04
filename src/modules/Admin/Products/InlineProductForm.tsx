@@ -33,6 +33,14 @@ const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: Produc
 
   // Đồng bộ ảnh preview khi mở form/đổi initialValues
   useEffect(() => {
+    if (mode === 'add') {
+      // Reset ảnh khi thêm mới
+      setPreviewImage('');
+      setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
     if (initialValues) {
       const imageUrl =
         initialValues.ImageURL ||
@@ -50,11 +58,21 @@ const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: Produc
       setSelectedFile(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
-  }, [initialValues]);
+  }, [initialValues, mode]);
 
   // Chỉ set CategoryID sau khi categories đã sẵn sàng để hiển thị đúng tên thay vì ID
   useEffect(() => {
-    if (!initialValues) return;
+    if (mode === 'add') {
+      // Reset form khi thêm mới
+      form.resetFields();
+      return;
+    }
+
+    if (!initialValues) {
+      form.resetFields();
+      return;
+    }
+
     const formValues: any = {
       ProductName: initialValues.ProductName || initialValues.name || '',
       Price:
@@ -83,7 +101,7 @@ const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: Produc
     }
 
     form.setFieldsValue(formValues);
-  }, [initialValues, categories, form]);
+  }, [initialValues, categories, form, mode]);
 
   const handleFileSelect = async (file: File) => {
     const isImage = file.type.startsWith('image/');
@@ -198,16 +216,7 @@ const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: Produc
   };
 
   return (
-    <Form
-      form={form}
-      layout='vertical'
-      onFinish={handleSubmit}
-      initialValues={{
-        status: 'active',
-        stock: 0,
-        price: 0,
-      }}
-    >
+    <Form form={form} layout='vertical' onFinish={handleSubmit}>
       <div className='grid grid-cols-1 lg:grid-cols-2 gap-4'>
         {/* Phần 1: Thông tin cơ bản */}
         <div className='space-y-2'>
@@ -283,9 +292,9 @@ const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: Produc
           <Form.Item label='Hình ảnh' required style={{ marginBottom: 12 }}>
             <div style={{ position: 'relative' }}>
               <input
+                aria-label='tạm'
                 ref={fileInputRef}
                 type='file'
-                aria-label='Upload sản phẩm'
                 accept='image/*'
                 style={{ display: 'none' }}
                 onChange={(e) => {

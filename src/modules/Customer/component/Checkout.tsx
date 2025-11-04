@@ -75,24 +75,24 @@ export default function CheckoutPage() {
         Note: formData.Note,
         Items: cartItems.map((item) => ({
           ProductID: item.Product.ProductID,
-          ProductName: item.Product.Name,
+
           Quantity: item.Quantity,
           Price: item.Product.Price,
         })),
       };
 
-      console.log('orderPayload', orderPayload);
-
+      console.log('orderPayload-------------->', orderPayload);
       const order = await createOrder(orderPayload);
       console.log('✅ Order created:', order);
 
       // 2️⃣ Tạo thanh toán
       const paymentPayload: CreatePaymentPayload = {
-        OrderID: order.OrderID,
-        PaymentMethod: paymentMethod === 'cod' ? 'COD' : 'BankTransfer',
-        Amount: total,
+        OrderID: order._id,
+        PaymentMethod: paymentMethod === 'cod' ? 'COD' : 'Bank Transfer',
+        Amount: order.TotalAmount,
       };
 
+      console.log('paymentPayload-------------->', paymentPayload);
       const payment = await createPayment(paymentPayload);
       console.log('✅ Payment created:', payment);
 

@@ -94,56 +94,59 @@ export default function ProductForm({
     }
   }, [open, initialValues]);
 
-  // Khởi tạo form values sau khi categories đã được load
+  // Reset form ngay khi mở modal để thêm mới (không đợi categories)
   useEffect(() => {
-    if (open && categories.length > 0) {
-      if (initialValues) {
-        // Set form values với CategoryID được convert sang string
-        // Đảm bảo CategoryID match với value trong Select
-        let categoryId: string | undefined = initialValues.CategoryID
-          ? String(initialValues.CategoryID)
-          : undefined;
-        if (categoryId) {
-          // Kiểm tra xem categoryId có tồn tại trong categories không
-          const categoryExists = categories.some((cat) => String(cat.CategoryID) === categoryId);
-          if (!categoryExists && categories.length > 0) {
-            console.warn('⚠️ CategoryID not found in categories:', categoryId);
-            // Thử tìm theo case-insensitive hoặc partial match
-            const matchedCategory = categories.find(
-              (cat) =>
-                String(cat.CategoryID).toLowerCase() === categoryId!.toLowerCase() ||
-                String(cat.CategoryID) === categoryId,
-            );
-            if (matchedCategory) {
-              categoryId = String(matchedCategory.CategoryID);
-            }
-          }
-        }
-
-        const formValues: any = {
-          name: initialValues.name || '',
-          CategoryID: categoryId || undefined,
-          price: initialValues.price ? String(initialValues.price).replace(/[₫,]/g, '') : '',
-          quantity: initialValues.quantity ?? initialValues.stock ?? '',
-          description: initialValues.description || '',
-        };
-        console.log('🔵 Setting form values:', formValues);
-        console.log(
-          '🔵 Available categories:',
-          categories.map((c) => ({ id: c.CategoryID, name: c.CategoryName })),
-        );
-        form.setFieldsValue(formValues);
-      } else {
-        // Reset form khi thêm mới
-        form.resetFields();
-      }
-
-      // Reset file selection khi mở form
+    if (open && !initialValues) {
+      // Reset form ngay lập tức khi mở modal để thêm mới
+      form.resetFields();
+      setImageUrl(undefined);
+      setPreviewImage(undefined);
       setSelectedFile(null);
       setIsSubmitting(false);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
+    }
+  }, [open, initialValues, form]);
+
+  // Khởi tạo form values sau khi categories đã được load (chỉ khi sửa)
+  useEffect(() => {
+    if (open && categories.length > 0 && initialValues) {
+      // Set form values với CategoryID được convert sang string
+      // Đảm bảo CategoryID match với value trong Select
+      let categoryId: string | undefined = initialValues.CategoryID
+        ? String(initialValues.CategoryID)
+        : undefined;
+      if (categoryId) {
+        // Kiểm tra xem categoryId có tồn tại trong categories không
+        const categoryExists = categories.some((cat) => String(cat.CategoryID) === categoryId);
+        if (!categoryExists && categories.length > 0) {
+          console.warn('⚠️ CategoryID not found in categories:', categoryId);
+          // Thử tìm theo case-insensitive hoặc partial match
+          const matchedCategory = categories.find(
+            (cat) =>
+              String(cat.CategoryID).toLowerCase() === categoryId!.toLowerCase() ||
+              String(cat.CategoryID) === categoryId,
+          );
+          if (matchedCategory) {
+            categoryId = String(matchedCategory.CategoryID);
+          }
+        }
+      }
+
+      const formValues: any = {
+        name: initialValues.name || '',
+        CategoryID: categoryId || undefined,
+        price: initialValues.price ? String(initialValues.price).replace(/[₫,]/g, '') : '',
+        quantity: initialValues.quantity ?? initialValues.stock ?? '',
+        description: initialValues.description || '',
+      };
+      console.log('🔵 Setting form values:', formValues);
+      console.log(
+        '🔵 Available categories:',
+        categories.map((c) => ({ id: c.CategoryID, name: c.CategoryName })),
+      );
+      form.setFieldsValue(formValues);
     }
   }, [open, categories, initialValues, form]);
 
@@ -411,7 +414,7 @@ export default function ProductForm({
         <Form.Item label='Hình ảnh' required tooltip='Vui lòng chọn ảnh sản phẩm (chỉ 1 ảnh)'>
           <div style={{ position: 'relative' }}>
             <input
-              aria-label='Chọn ảnh sản phẩm'
+              aria-label='tạm'
               ref={fileInputRef}
               type='file'
               accept='image/*'
