@@ -9,7 +9,7 @@ export function Footer() {
           <div className='space-y-4'>
             <div className='flex items-center gap-2'>
               <div className='flex h-8 w-8 items-center justify-center rounded-md bg-gray-900'>
-                <span className='text-lg font-bold text-white'>S</span>
+                <span className='text-lg font-bold text-white'>HD</span>
               </div>
               <span className='text-xl font-bold'>Cosmetic HD Shop</span>
             </div>
@@ -53,7 +53,7 @@ export function Footer() {
             <ul className='space-y-2 text-sm'>
               <li>
                 <Link
-                  to='/about'
+                  to='/'
                   className='text-muted-foreground hover:text-pink-700 transition-colors'
                 >
                   Giới thiệu
@@ -69,7 +69,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  to='/contact'
+                  to='/'
                   className='text-muted-foreground hover:text-pink-700 transition-colors'
                 >
                   Liên hệ
@@ -77,7 +77,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  to='/faq'
+                  to='/'
                   className='text-muted-foreground hover:text-pink-700 transition-colors'
                 >
                   Câu hỏi thường gặp
@@ -92,7 +92,7 @@ export function Footer() {
             <ul className='space-y-2 text-sm'>
               <li>
                 <Link
-                  to='/policy/shipping'
+                  to='/'
                   className='text-muted-foreground hover:text-pink-700 transition-colors'
                 >
                   Chính sách vận chuyển
@@ -100,7 +100,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  to='/policy/return'
+                  to='/'
                   className='text-muted-foreground hover:text-pink-700 transition-colors'
                 >
                   Chính sách đổi trả
@@ -108,7 +108,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  to='/policy/privacy'
+                  to='/'
                   className='text-muted-foreground hover:text-pink-700 transition-colors'
                 >
                   Chính sách bảo mật
@@ -116,7 +116,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  to='/policy/terms'
+                  to='/'
                   className='text-muted-foreground hover:text-pink-700 transition-colors'
                 >
                   Điều khoản sử dụng

@@ -23,7 +23,7 @@ export function Header() {
           {/* Logo */}
           <Link to='/' className='flex items-center gap-2'>
             <div className='flex h-8 w-8 items-center justify-center rounded-md bg-gray-900'>
-              <span className='text-lg font-bold text-white'>S</span>
+              <span className='text-lg font-bold text-white'>HD</span>
             </div>
             <span className='text-xl font-bold'>Cosmetic HD Shop</span>
           </Link>
@@ -39,7 +39,7 @@ export function Header() {
             >
               Sản phẩm
             </Link>
-            <Link to='/about' className='text-sm font-medium hover:text-pink-700 transition-colors'>
+            <Link to='/' className='text-sm font-medium hover:text-pink-700 transition-colors'>
               Giới thiệu
             </Link>
           </nav>
@@ -138,7 +138,7 @@ export function Header() {
                 <Link to='/products' className='block px-3 py-2 rounded hover:bg-gray-100'>
                   Sản phẩm
                 </Link>
-                <Link to='/about' className='block px-3 py-2 rounded hover:bg-gray-100'>
+                <Link to='/' className='block px-3 py-2 rounded hover:bg-gray-100'>
                   Giới thiệu
                 </Link>
                 {!token && (

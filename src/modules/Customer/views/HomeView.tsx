@@ -6,8 +6,83 @@ import { getProducts } from '~/modules/Customer/api/products.api';
 import { useCart } from '~/modules/Customer/context/CartContext';
 import type { Product } from '~/types/product';
 
+// Simple banner carousel used on the homepage hero section.
+function BannerCarousel({ slides }: { slides: string[] }) {
+  const [index, setIndex] = useState<number>(0);
+
+  // Auto-advance every 5s
+  useEffect(() => {
+    if (!slides || slides.length <= 1) return undefined;
+    const t = setInterval(() => setIndex((i) => (i + 1) % slides.length), 2000);
+    return () => clearInterval(t);
+  }, [slides]);
+
+  if (!slides || slides.length === 0) {
+    return (
+      <div className='aspect-video md:aspect-[4/3] rounded-xl bg-white shadow-inner flex items-center justify-center'>
+        <div className='text-center text-gray-500'>
+          <div className='text-2xl font-semibold'>Chào mừng đến với cửa hàng</div>
+          <div className='text-sm'>Khám phá các sản phẩm nổi bật của chúng tôi</div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className='relative aspect-video md:aspect-[4/3] rounded-xl overflow-hidden'>
+      {slides.map((src, i) => (
+        <img
+          key={i}
+          src={src}
+          alt={`slide-${i}`}
+          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ease-in-out ${
+            i === index ? 'opacity-100' : 'opacity-0 pointer-events-none'
+          }`}
+          loading='lazy'
+        />
+      ))}
+
+      {/* overlay gradient */}
+      <div className='absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent pointer-events-none' />
+
+      {/* indicators */}
+      <div className='absolute left-1/2 -translate-x-1/2 bottom-3 flex gap-2'>
+        {slides.map((_, i) => (
+          <button
+            key={i}
+            aria-label={`Go to slide ${i + 1}`}
+            onClick={() => setIndex(i)}
+            className={`w-2 h-2 rounded-full ${i === index ? 'bg-white' : 'bg-white/50'}`}
+          />
+        ))}
+      </div>
+
+      {/* prev / next */}
+      {slides.length > 1 && (
+        <>
+          <button
+            onClick={() => setIndex((i) => (i - 1 + slides.length) % slides.length)}
+            className='absolute left-3 top-1/2 -translate-y-1/2 bg-black/40 text-white p-2 rounded-full hover:bg-black/60'
+            aria-label='Previous slide'
+          >
+            ‹
+          </button>
+          <button
+            onClick={() => setIndex((i) => (i + 1) % slides.length)}
+            className='absolute right-3 top-1/2 -translate-y-1/2 bg-black/40 text-white p-2 rounded-full hover:bg-black/60'
+            aria-label='Next slide'
+          >
+            ›
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function HomeView() {
   const [mockProducts, setMockProducts] = useState<Product[]>([]);
+  const [bannerSlides, setBannerSlides] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -29,6 +104,12 @@ export default function HomeView() {
           `✅ HomeView: Loaded ${featuredProducts.length} featured products (Active + Featured)`,
         );
         setMockProducts(featuredProducts);
+        // Use up to 5 featured product images for the banner carousel
+        const slides = featuredProducts
+          .map((p) => p.Image)
+          .filter((src): src is string => typeof src === 'string' && src.length > 0)
+          .slice(0, 5);
+        setBannerSlides(slides);
 
         if (featuredProducts.length === 0) {
           console.warn('⚠️ HomeView: No featured products found');
@@ -59,23 +140,27 @@ export default function HomeView() {
       <section className='bg-gradient-to-r from-pink-100 to-purple-100'>
         <div className='container mx-auto px-4 py-12 md:py-16 grid md:grid-cols-2 gap-8 items-center'>
           <div className='space-y-4'>
-            <h1 className='text-3xl md:text-5xl font-extrabold text-gray-900'>
-              Cửa hàng mỹ phẩm đẹp mỗi ngày
+            <h1 className='text-3xl md:text-5xl font-bold text-gray-900'>
+              Cửa hàng mỹ phẩm làm đẹp mỗi ngày
             </h1>
             <p className='text-gray-600'>
               Khám phá bộ sưu tập sản phẩm chăm sóc da, trang điểm và chăm sóc tóc.
             </p>
             <div className='flex gap-3'>
-              <a href='/' className='px-4 py-2 rounded-md bg-pink-600 text-white hover:bg-pink-700'>
+              <a
+                href='/products'
+                className='px-4 py-2 rounded-md bg-pink-600 text-white hover:bg-pink-700'
+              >
                 Mua ngay
               </a>
-              <a href='/' className='px-4 py-2 rounded-md border hover:bg-white/60'>
+              <a href='/cart' className='px-4 py-2 rounded-md border hover:bg-white/60'>
                 Xem giỏ hàng
               </a>
             </div>
           </div>
           <div className='relative'>
-            <div className='aspect-video md:aspect-[4/3] rounded-xl bg-white shadow-inner' />
+            {/* Banner carousel component (uses featured product images when available) */}
+            <BannerCarousel slides={bannerSlides} />
           </div>
         </div>
       </section>
@@ -83,8 +168,8 @@ export default function HomeView() {
       {/* Featured products */}
       <section id='products' className='container mx-auto px-4 py-12'>
         <div className='mb-6'>
-          <h2 className='text-2xl md:text-3xl font-bold'>Sản phẩm nổi bật</h2>
-          <p className='text-gray-600'>Sản phẩm được yêu thích và bán chạy.</p>
+          <h2 className='text-3xl md:text-4xl font-bold text-center'>Sản phẩm nổi bật</h2>
+          <p className='text-gray-600 text-center'>Sản phẩm được yêu thích và bán chạy.</p>
         </div>
 
         {mockProducts.length > 0 ? (
