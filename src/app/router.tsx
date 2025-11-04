@@ -19,6 +19,9 @@ import ShipmentsPage from '~/modules/Admin/view/ShipmentsView';
 import AccountsPage from '~/modules/Admin/view/AccountView';
 import ReviewsPage from '~/modules/Admin/view/ReviewsView';
 import ReportsPage from '~/modules/Admin/view/ReportsView';
+import ShipperPage from '~/modules/Shipper/ShipperPage';
+import DeliveryListView from '~/modules/Shipper/views/DeliveryListView';
+import DeliveryHistoryView from '~/modules/Shipper/views/DeliveryHistoryView';
 
 const router = createBrowserRouter([
   {
@@ -59,6 +62,16 @@ const router = createBrowserRouter([
       { path: 'accounts', element: <AccountsPage /> },
       { path: 'reviews', element: <ReviewsPage /> },
       { path: 'reports', element: <ReportsPage /> },
+    ],
+  },
+
+  {
+    path: '/shipper-management',
+    element: <ShipperPage />,
+    children: [
+      { index: true, element: <DeliveryListView /> },
+      { path: 'deliveries', element: <DeliveryListView /> },
+      { path: 'history', element: <DeliveryHistoryView /> },
     ],
   },
 ]);
