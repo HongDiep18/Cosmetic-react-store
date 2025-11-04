@@ -9,6 +9,13 @@ interface ProductCardProps {
 export function ProductCard({ product }: ProductCardProps) {
   const { addToCart } = useCart();
 
+  // Ensure we have a valid ID from the product data
+  const pid = product._id || product.ProductID;
+  if (!pid) {
+    console.error('❌ Product missing ID:', product);
+  }
+  console.log('🔍 Product card ID:', pid);
+
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -24,8 +31,22 @@ export function ProductCard({ product }: ProductCardProps) {
     : 0;
 
   return (
-    <div className='group overflow-hidden transition-all hover:shadow-lg border rounded-lg bg-white'>
-      <Link to={`/products/${product.ProductID}`}>
+    <div
+      className='group overflow-hidden transition-all hover:shadow-lg border rounded-lg bg-white'
+      role='button'
+      tabIndex={0}
+      onClick={() => console.debug('[ProductCard] outer click product', pid)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          console.debug('[ProductCard] outer keyboard activate product', pid);
+        }
+      }}
+    >
+      <Link
+        to={`/products/${pid}`}
+        state={{ pid }}
+        onClick={() => console.debug('[ProductCard] navigate to product', pid)}
+      >
         <div className='relative aspect-square overflow-hidden bg-gray-100'>
           {product.Image ? (
             <img
@@ -53,7 +74,11 @@ export function ProductCard({ product }: ProductCardProps) {
       </Link>
 
       <div className='p-4'>
-        <Link to={`/products/${product.ProductID}`}>
+        <Link
+          to={`/products/${pid}`}
+          state={{ pid }}
+          onClick={() => console.debug('[ProductCard] navigate to product', pid)}
+        >
           <h3 className='font-semibold text-base line-clamp-2 mb-2 hover:text-pink-700 transition-colors'>
             {product.ProductName}
           </h3>

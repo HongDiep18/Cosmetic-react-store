@@ -1,80 +1,118 @@
-import React, { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
-import { Button } from '~/components/ui/button';
-import { Badge } from '~/components/ui/badge';
-import { Separator } from '~/components/ui/separator';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
-import { Textarea } from '~/components/ui/textarea';
-import { Star, ShoppingCart, Minus, Plus, Package, Shield, Truck } from 'lucide-react';// mới
-import { Card, CardContent } from '~/components/ui/card';
-import { Avatar, AvatarFallback } from '~/components/ui/avatar';
+import { useState, useEffect } from 'react';
+import { useParams, useLocation } from 'react-router-dom';
 import type { Product, Review } from '~/types/product';
-
-import axios from '~/lib/axios';
-
+import { getProductById, getProducts } from '../../api/products.api';
+import { useCart } from '~/modules/Customer/context/CartContext';
 
 export default function ProductDetailPage() {
-  const params = useParams();
-  const [product, setProduct] = useState<Product | null>(null);
+  const { productId } = useParams<{ productId: string }>();
+  const location = useLocation();
+  const productFromState = location.state as { product?: Product; pid?: string } | null;
+
+  // For debugging, log what IDs we have available
+  console.log('🔍 Available IDs:', {
+    fromParams: productId,
+    fromState: productFromState?.pid,
+  });
+
+  const [product, setProduct] = useState<Product | null>(productFromState?.product || null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
-  const [newReview, setNewReview] = useState({ rating: 5, comment: '' });
+  const [activeTab, setActiveTab] = useState<'description' | 'reviews'>('description');
+  const { addToCart } = useCart();
 
-  // useEffect(() => {
-  //   const fetchProductDetails = async () => {
-  //     try {
-  //       setLoading(true);
-  //       setError(null);
-        
-  //       const productResponse = await axios.get(`/products/${params.id}`);
-  //       setProduct(productResponse.data);
-        
-  //       const reviewsResponse = await axios.get(`/products/${params.id}/reviews`);
-  //       setReviews(reviewsResponse.data);
-  //     } catch (error) {
-  //       setError('Có lỗi xảy ra khi tải thông tin sản phẩm. Vui lòng thử lại sau.');
-  //       console.error('Error fetching product details:', error);
-  //     } finally {
-  //       setLoading(false);
-  //     }
-  //   };
+  useEffect(() => {
+    const fetchProductDetails = async () => {
+      try {
+        setLoading(true);
+        setError(null);
 
-  //   if (params.id) {
-  //     fetchProductDetails();
-  //   }
-  // }, [params.id]);
-  // ProductDetailPage.tsx
-useEffect(() => {
-  const fetchProductDetails = async () => {
-    try {
-      setLoading(true);
-      setError(null);
+        // Prefer a full product object passed in state — avoids extra API call
+        if (productFromState?.product) {
+          console.log('ℹ️ Using product from location.state, skipping API call');
+          setProduct(productFromState.product);
+          setReviews([]);
+          return;
+        }
 
-      console.log("🟢 ProductDetailPage params.id:", params.id);
-      const productResponse = await axios.get(`/products/${params.id}/detail`);
-      console.log("✅ Product detail:", productResponse.data);
+        // Try to get the ID from MongoDB _id first, then ProductID, then pid from state, then URL param
+        const effectiveId =
+          productFromState?.product?._id ||
+          productFromState?.product?.ProductID ||
+          productFromState?.pid ||
+          productId;
 
-      setProduct(productResponse.data);
+        console.log('🔍 Product detail page - ID resolution:', {
+          fromState: {
+            mongoId: productFromState?.product?._id,
+            productId: productFromState?.product?.ProductID,
+            pid: productFromState?.pid,
+          },
+          fromURL: productId,
+          effectiveId,
+        });
 
-      const reviewsResponse = await axios.get(`/products/${params.id}/reviews`);
-      setReviews(reviewsResponse.data);
-    } catch (error) {
-      setError('Có lỗi xảy ra khi tải thông tin sản phẩm. Vui lòng thử lại sau.');
-      console.error('Error fetching product details:', error);
-    } finally {
-      setLoading(false);
+        if (!effectiveId) {
+          console.error('❌ No product ID found');
+          setError('Không tìm thấy sản phẩm');
+          return;
+        }
+
+        // If the id looks like a MongoDB ObjectId (24 hex chars), call detail endpoint directly.
+        const isObjectId = /^[a-fA-F0-9]{24}$/.test(effectiveId);
+
+        if (isObjectId) {
+          console.log('🟢 Detected ObjectId, calling getProductById with', effectiveId);
+          const productData = await getProductById(effectiveId);
+          setProduct(productData);
+          setReviews([]);
+          return;
+        }
+
+        // Otherwise, try to find the product by ProductID/_id in the product list first.
+        console.log('🔎 ID is not an ObjectId; searching product list for matching ProductID');
+        try {
+          const all = await getProducts();
+          const found = all.find((p) => p._id === effectiveId || p.ProductID === effectiveId);
+          if (found) {
+            console.log('✅ Found product in list by ProductID/_id, using local copy');
+            setProduct(found);
+            setReviews([]);
+            return;
+          }
+        } catch (err) {
+          console.warn('⚠️ Could not fetch product list for fallback search', err);
+        }
+
+        // As a last resort, try the detail endpoint with the given id (backend may accept non-ObjectId keys)
+        console.log('⚠️ Falling back to getProductById with non-ObjectId id:', effectiveId);
+        const productData = await getProductById(effectiveId);
+        setProduct(productData);
+        setReviews([]);
+      } catch (error: any) {
+        console.error('❌ Error fetching product details:', error);
+        if (error.response?.status === 404) {
+          setError('Không tìm thấy sản phẩm');
+        } else if (error.response?.data?.message) {
+          setError(error.response.data.message);
+        } else if (error.message) {
+          setError(error.message);
+        } else {
+          setError('Có lỗi xảy ra khi tải thông tin sản phẩm. Vui lòng thử lại sau.');
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    // Always fetch when the component mounts or when productId/location state changes
+    if (productId || productFromState?.pid) {
+      fetchProductDetails();
     }
-  };
-
-  if (params.id) {
-    fetchProductDetails();
-  }
-}, [params.id]);
-
+  }, [productId, productFromState]);
 
   if (loading) {
     return (
@@ -100,302 +138,240 @@ useEffect(() => {
     setQuantity((prev) => Math.max(1, Math.min(product.Stock, prev + delta)));
   };
 
-  const handleSubmitReview = async () => {
-    if (!newReview.comment.trim()) {
-      return;
-    }
-    
-    try {
-      await axios.post(`/products/${params.id}/reviews`, {
-        rating: newReview.rating,
-        comment: newReview.comment
-      });
-      
-      // Refresh reviews after submission
-      const updatedReviews = await axios.get(`/products/${params.id}/reviews`);
-      setReviews(updatedReviews.data);
-      
-      // Reset form
-      setNewReview({ rating: 5, comment: '' });
-    } catch (error) {
-      console.error('Error submitting review:', error);
-      alert('Có lỗi xảy ra khi gửi đánh giá. Vui lòng thử lại sau.');
-    }
-  };
-
   return (
-    <div className='min-h-screen py-8'>
-      <div className='container mx-auto px-4'>
-        {/* Product Info Section */}
-        <div className='grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 mb-12'>
-          {/* Images */}
-          <div className='space-y-4'>
-            <div className='relative aspect-square overflow-hidden rounded-lg bg-muted'>
-              <img
-                src={product.Image || '/placeholder.svg?height=600&width=600'}
-                alt={product.ProductName}
-                className='object-cover w-full h-full'
-              />
-              {product.IsNew && (
-                <Badge className='absolute top-4 left-4 bg-accent text-accent-foreground'>
-                  Mới
-                </Badge>
-              )}
-              {discountPercent > 0 && (
-                <Badge className='absolute top-4 right-4 bg-destructive text-destructive-foreground'>
-                  -{discountPercent}%
-                </Badge>
-              )}
+    <div className='min-h-screen py-8 bg-gray-50'>
+      <div className='max-w-7xl mx-auto px-4 sm:px-6 lg:px-8'>
+        <div className='bg-white rounded-lg shadow-lg overflow-hidden'>
+          <div className='grid grid-cols-1 md:grid-cols-2'>
+            {/* Product Image */}
+            <div className='p-6 bg-white'>
+              <div className='relative aspect-square rounded-lg bg-gray-100 overflow-hidden'>
+                <img
+                  src={product.Image || '/placeholder.png'}
+                  alt={product.ProductName}
+                  className='w-full h-full object-cover'
+                />
+                {product.IsNew && (
+                  <span className='absolute top-4 left-4 bg-green-500 text-white px-2 py-1 text-sm rounded'>
+                    Mới
+                  </span>
+                )}
+                {discountPercent > 0 && (
+                  <span className='absolute top-4 right-4 bg-red-500 text-white px-2 py-1 text-sm rounded'>
+                    -{discountPercent}%
+                  </span>
+                )}
+              </div>
             </div>
 
-            {/* Thumbnail Images */}
-            {product.Image && (
-              <div className='grid grid-cols-4 gap-2'>
-                <button
-                  key={0}
-                  onClick={() => setSelectedImage(0)}
-                  className={`relative aspect-square overflow-hidden rounded-md border-2 transition-colors ${
-                    selectedImage === 0 ? 'border-primary' : 'border-transparent'
-                  }`}
-                >
-                  <img
-                    src={product.Image || '/placeholder.svg'}
-                    alt={`${product.ProductName} 1`}
-                    className='object-cover w-full h-full'
-                  />
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Product Details */}
-          <div className='space-y-6'>
-            <div>
-              <h1 className='text-3xl md:text-4xl font-bold mb-2'>{product.ProductName}</h1>
-              <div className='flex items-center gap-4 mb-4'>
-                <div className='flex items-center gap-1'>
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star
-                      key={i}
-                      className={`h-5 w-5 ${
-                        i < Math.floor(product.Rating ?? 0)
-                          ? 'fill-yellow-400 text-yellow-400'
-                          : 'fill-muted text-muted'
-                      }`}
-                    />
-                  ))}
-                  <span className='ml-2 text-sm text-muted-foreground'>
-                    {product.Rating} ({product.ReviewCount} đánh giá)
+            {/* Product Info */}
+            <div className='p-6 sm:p-8'>
+              <div className='mb-6'>
+                <h1 className='text-2xl font-bold text-gray-900 mb-2'>{product.ProductName}</h1>
+                <div className='flex items-center gap-2 mb-4'>
+                  <div className='flex items-center'>
+                    {[...Array(5)].map((_, index) => (
+                      <span
+                        key={index}
+                        className={`text-lg ${
+                          index < Math.floor(product.Rating || 0)
+                            ? 'text-yellow-400'
+                            : 'text-gray-300'
+                        }`}
+                      >
+                        ★
+                      </span>
+                    ))}
+                  </div>
+                  <span className='text-sm text-gray-600'>
+                    ({product.ReviewCount || 0} đánh giá)
                   </span>
                 </div>
               </div>
-            </div>
 
-            <div className='flex items-baseline gap-3'>
-              <span className='text-4xl font-bold'>{product.Price.toLocaleString('vi-VN')}₫</span>
-              {product.OriginalPrice && (
-                <span className='text-xl text-muted-foreground line-through'>
-                  {product.OriginalPrice.toLocaleString('vi-VN')}₫
-                </span>
-              )}
-            </div>
-
-            <Separator />
-
-            <div className='space-y-2'>
-              <p className='text-muted-foreground'>{product.Description}</p>
-              <div className='flex items-center gap-2 text-sm'>
-                <span className='font-medium'>Danh mục:</span>
-                <Badge variant='secondary'>{product.CategoryName}</Badge>
-              </div>
-              <div className='flex items-center gap-2 text-sm'>
-                <span className='font-medium'>Thương hiệu:</span>
-                <span className='text-muted-foreground'>{product.Brand}</span>
-              </div>
-              <div className='flex items-center gap-2 text-sm'>
-                <span className='font-medium'>Tình trạng:</span>
-                <span className={product.Stock > 0 ? 'text-green-600' : 'text-destructive'}>
-                  {product.Stock > 0 ? `Còn ${product.Stock} sản phẩm` : 'Hết hàng'}
-                </span>
-              </div>
-            </div>
-
-            <Separator />
-
-            {/* Quantity Selector */}
-            <div className='space-y-4'>
-              <div className='flex items-center gap-4'>
-                <span className='font-medium'>Số lượng:</span>
-                <div className='flex items-center border rounded-md'>
-                  <Button
-                    variant='ghost'
-                    size='icon'
-                    onClick={() => handleQuantityChange(-1)}
-                    disabled={quantity <= 1}
-                  >
-                    <Minus className='h-4 w-4' />
-                  </Button>
-                  <span className='w-12 text-center font-medium'>{quantity}</span>
-                  <Button
-                    variant='ghost'
-                    size='icon'
-                    onClick={() => handleQuantityChange(1)}
-                    disabled={quantity >= product.Stock}
-                  >
-                    <Plus className='h-4 w-4' />
-                  </Button>
+              {/* Price */}
+              <div className='mb-6'>
+                <div className='flex items-baseline gap-2'>
+                  <span className='text-3xl font-bold text-gray-900'>
+                    {product.Price.toLocaleString('vi-VN')}₫
+                  </span>
+                  {product.OriginalPrice && (
+                    <span className='text-xl text-gray-500 line-through'>
+                      {product.OriginalPrice.toLocaleString('vi-VN')}₫
+                    </span>
+                  )}
                 </div>
               </div>
 
-              <Button size='lg' className='w-full' disabled={product.Stock === 0}>
-                <ShoppingCart className='h-5 w-5 mr-2' />
-                Thêm vào giỏ hàng
-              </Button>
-            </div>
+              {/* Description */}
+              <div className='mb-6'>
+                <h3 className='text-sm text-gray-600 mb-2'>Mô tả sản phẩm</h3>
+                <p className='text-gray-700'>{product.Description}</p>
+              </div>
 
-            {/* Features */}
-            <div className='grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4'>
-              <Card>
-                <CardContent className='flex items-center gap-3 p-4'>
-                  <Truck className='h-8 w-8 text-primary' />
-                  <div>
-                    <p className='font-medium text-sm'>Giao hàng nhanh</p>
-                    <p className='text-xs text-muted-foreground'>2-3 ngày</p>
+              {/* Product Meta */}
+              <div className='space-y-3 mb-6'>
+                <div className='flex items-center'>
+                  <span className='text-sm text-gray-600 w-24'>Thương hiệu:</span>
+                  <span className='text-sm font-medium'>{product.Brand}</span>
+                </div>
+                <div className='flex items-center'>
+                  <span className='text-sm text-gray-600 w-24'>Danh mục:</span>
+                  <span className='text-sm font-medium'>{product.CategoryName}</span>
+                </div>
+                <div className='flex items-center'>
+                  <span className='text-sm text-gray-600 w-24'>Tình trạng:</span>
+                  <span
+                    className={`text-sm font-medium ${
+                      product.Stock > 0 ? 'text-green-600' : 'text-red-600'
+                    }`}
+                  >
+                    {product.Stock > 0 ? `Còn ${product.Stock} sản phẩm` : 'Hết hàng'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Add to Cart */}
+              <div className='space-y-4'>
+                <div className='flex items-center gap-4'>
+                  <span className='text-sm text-gray-600'>Số lượng:</span>
+                  <div className='flex items-center border rounded-md'>
+                    <button
+                      onClick={() => handleQuantityChange(-1)}
+                      disabled={quantity <= 1}
+                      className='px-3 py-1 text-gray-600 hover:bg-gray-100 disabled:opacity-50'
+                    >
+                      −
+                    </button>
+                    <span className='w-12 text-center border-x'>{quantity}</span>
+                    <button
+                      onClick={() => handleQuantityChange(1)}
+                      disabled={quantity >= product.Stock}
+                      className='px-3 py-1 text-gray-600 hover:bg-gray-100 disabled:opacity-50'
+                    >
+                      +
+                    </button>
                   </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className='flex items-center gap-3 p-4'>
-                  <Shield className='h-8 w-8 text-primary' />
-                  <div>
-                    <p className='font-medium text-sm'>Bảo hành</p>
-                    <p className='text-xs text-muted-foreground'>12 tháng</p>
+                </div>
+
+                <button
+                  onClick={() => addToCart(product, quantity)}
+                  disabled={product.Stock === 0}
+                  className='w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2'
+                >
+                  <span>🛒</span>
+                  Thêm vào giỏ hàng
+                </button>
+              </div>
+
+              {/* Features */}
+              <div className='grid grid-cols-3 gap-4 mt-8'>
+                <div className='text-center p-3 bg-gray-50 rounded-lg'>
+                  <span className='block text-xl mb-1'>🚚</span>
+                  <span className='text-sm font-medium'>Giao hàng nhanh</span>
+                  <span className='text-xs text-gray-500 block'>2-3 ngày</span>
+                </div>
+                <div className='text-center p-3 bg-gray-50 rounded-lg'>
+                  <span className='block text-xl mb-1'>🛡️</span>
+                  <span className='text-sm font-medium'>Bảo hành</span>
+                  <span className='text-xs text-gray-500 block'>12 tháng</span>
+                </div>
+                <div className='text-center p-3 bg-gray-50 rounded-lg'>
+                  <span className='block text-xl mb-1'>🔄</span>
+                  <span className='text-sm font-medium'>Đổi trả</span>
+                  <span className='text-xs text-gray-500 block'>7 ngày</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Tabs */}
+          <div className='border-t'>
+            <div className='p-6'>
+              <div className='border-b border-gray-200'>
+                <nav className='flex -mb-px'>
+                  <button
+                    onClick={() => setActiveTab('description')}
+                    className={`mr-8 py-4 text-sm font-medium border-b-2 ${
+                      activeTab === 'description'
+                        ? 'border-blue-500 text-blue-600'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                    }`}
+                  >
+                    Mô tả chi tiết
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('reviews')}
+                    className={`py-4 text-sm font-medium border-b-2 ${
+                      activeTab === 'reviews'
+                        ? 'border-blue-500 text-blue-600'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                    }`}
+                  >
+                    Đánh giá ({reviews.length})
+                  </button>
+                </nav>
+              </div>
+
+              <div className='mt-6'>
+                {activeTab === 'description' ? (
+                  <div className='prose max-w-none'>
+                    <div className='mb-8'>
+                      <h3 className='text-lg font-semibold mb-4'>Thông tin chi tiết</h3>
+                      <p className='text-gray-600 leading-relaxed'>{product.Description}</p>
+                    </div>
+                    <div>
+                      <h4 className='text-lg font-semibold mb-4'>Đặc điểm nổi bật</h4>
+                      <ul className='space-y-2 list-disc list-inside text-gray-600'>
+                        <li>Chất lượng cao cấp, được kiểm định nghiêm ngặt</li>
+                        <li>Thiết kế hiện đại, phù hợp với xu hướng</li>
+                        <li>Bảo hành chính hãng 12 tháng</li>
+                        <li>Giao hàng nhanh chóng toàn quốc</li>
+                      </ul>
+                    </div>
                   </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className='flex items-center gap-3 p-4'>
-                  <Package className='h-8 w-8 text-primary' />
-                  <div>
-                    <p className='font-medium text-sm'>Đổi trả</p>
-                    <p className='text-xs text-muted-foreground'>Trong 7 ngày</p>
+                ) : (
+                  <div className='space-y-6'>
+                    {reviews.length > 0 ? (
+                      reviews.map((review) => (
+                        <div key={review.ReviewID} className='border rounded-lg p-4'>
+                          <div className='flex items-start gap-4'>
+                            <div className='flex-1'>
+                              <div className='flex items-center justify-between mb-2'>
+                                <h4 className='font-medium'>{review.UserName}</h4>
+                                <span className='text-sm text-gray-500'>
+                                  {new Date(review.CreatedAt).toLocaleDateString('vi-VN')}
+                                </span>
+                              </div>
+                              <div className='flex items-center mb-2'>
+                                {[...Array(5)].map((_, index) => (
+                                  <span
+                                    key={index}
+                                    className={`text-lg ${
+                                      index < review.Rating ? 'text-yellow-400' : 'text-gray-300'
+                                    }`}
+                                  >
+                                    ★
+                                  </span>
+                                ))}
+                              </div>
+                              <p className='text-gray-600'>{review.Comment}</p>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <p className='text-center text-gray-500 py-8'>
+                        Chưa có đánh giá nào cho sản phẩm này
+                      </p>
+                    )}
                   </div>
-                </CardContent>
-              </Card>
+                )}
+              </div>
             </div>
           </div>
         </div>
-
-        {/* Reviews Section */}
-        <Tabs defaultValue='reviews' className='w-full'>
-          <TabsList className='w-full justify-start'>
-            <TabsTrigger value='reviews'>Đánh giá ({reviews.length})</TabsTrigger>
-            <TabsTrigger value='description'>Mô tả chi tiết</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value='reviews' className='space-y-6 mt-6'>
-            {/* Review Form */}
-            <Card>
-              <CardContent className='p-6 space-y-4'>
-                <h3 className='font-semibold text-lg'>Viết đánh giá của bạn</h3>
-                <div className='space-y-2'>
-                  <label className='text-sm font-medium'>Đánh giá</label>
-                  <div className='flex gap-1'>
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <button key={i} onClick={() => setNewReview({ ...newReview, rating: i + 1 })}>
-                        <Star
-                          className={`h-6 w-6 cursor-pointer transition-colors ${
-                            i < newReview.rating
-                              ? 'fill-yellow-400 text-yellow-400'
-                              : 'fill-muted text-muted'
-                          }`}
-                        />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className='space-y-2'>
-                  <label className='text-sm font-medium'>Nhận xét</label>
-                  <Textarea
-                    placeholder='Chia sẻ trải nghiệm của bạn về sản phẩm...'
-                    value={newReview.comment}
-                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
-                      setNewReview({ ...newReview, comment: e.target.value })
-                    }
-                    rows={4}
-                  />
-                </div>
-                <Button onClick={handleSubmitReview}>Gửi đánh giá</Button>
-              </CardContent>
-            </Card>
-
-            {/* Reviews List */}
-            <div className='space-y-4'>
-                {reviews.length > 0 ? (
-                reviews.map((review) => (
-                  <Card key={review.ReviewID}>
-                    <CardContent className='p-6'>
-                      <div className='flex items-start gap-4'>
-                        <Avatar>
-                          <AvatarFallback>{review.UserName.charAt(0)}</AvatarFallback>
-                        </Avatar>
-                        <div className='flex-1 space-y-2'>
-                          <div className='flex items-center justify-between'>
-                            <h4 className='font-semibold'>{review.UserName}</h4>
-                            <span className='text-sm text-muted-foreground'>
-                              {new Date(review.CreatedAt).toLocaleDateString('vi-VN', { 
-                                    year: 'numeric', 
-                                    month: 'long', 
-                                    day: 'numeric' 
-                                })}
-                            </span>
-                          </div>
-                          <div className='flex gap-1'>
-                            {Array.from({ length: 5 }).map((_, i) => (
-                              <Star
-                                key={i}
-                                className={`h-4 w-4 ${
-                                  i < review.Rating
-                                    ? 'fill-yellow-400 text-yellow-400'
-                                    : 'fill-muted text-muted'
-                                }`}
-                              />
-                            ))}
-                          </div>
-                          <p className='text-muted-foreground'>{review.Comment}</p>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))
-              ) : (
-                <p className='text-center text-muted-foreground py-8'>
-                  Chưa có đánh giá nào cho sản phẩm này.
-                </p>
-              )}
-            </div>
-          </TabsContent>
-
-          <TabsContent value='description' className='mt-6'>
-            <Card>
-              <CardContent className='p-6'>
-                <div className='prose max-w-none'>
-                  <h3 className='font-semibold text-lg mb-4'>Thông tin chi tiết</h3>
-                  <p className='text-muted-foreground leading-relaxed'>{product.Description}</p>
-                  <h4 className='font-semibold mt-6 mb-2'>Đặc điểm nổi bật</h4>
-                  <ul className='list-disc list-inside space-y-1 text-muted-foreground'>
-                    <li>Chất lượng cao cấp, được kiểm định nghiêm ngặt</li>
-                    <li>Thiết kế hiện đại, phù hợp với xu hướng</li>
-                    <li>Bảo hành chính hãng 12 tháng</li>
-                    <li>Giao hàng nhanh chóng toàn quốc</li>
-                  </ul>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
       </div>
     </div>
   );
 }
-

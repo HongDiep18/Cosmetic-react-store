@@ -1,7 +1,9 @@
 // HomeView: index content for the customer layout
 
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { getProducts } from '~/modules/Customer/api/products.api';
+import { useCart } from '~/modules/Customer/context/CartContext';
 import type { Product } from '~/types/product';
 
 export default function HomeView() {
@@ -10,6 +12,7 @@ export default function HomeView() {
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const itemsPerPage = 6;
+  const { addToCart } = useCart();
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -89,48 +92,66 @@ export default function HomeView() {
             <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6'>
               {mockProducts
                 .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
-                .map((p) => (
-                  <div
-                    key={p.ProductID}
-                    className='border rounded-lg overflow-hidden bg-white hover:shadow-md transition-shadow'
-                  >
-                    <div className='aspect-square bg-gray-100 relative'>
-                      {p.Image ? (
-                        <img
-                          src={p.Image}
-                          alt={p.ProductName}
-                          className='w-full h-full object-cover'
-                          loading='lazy'
-                        />
-                      ) : (
-                        <div className='w-full h-full flex items-center justify-center bg-gray-200 text-gray-400'>
-                          <span>Không có ảnh</span>
-                        </div>
-                      )}
-                      {p.IsFeatured && (
-                        <span className='absolute top-2 left-2 bg-pink-600 text-white text-xs px-2 py-0.5 rounded'>
-                          Nổi bật
-                        </span>
-                      )}
-                    </div>
-                    <div className='p-4 space-y-2'>
-                      <h3 className='font-semibold line-clamp-2'>{p.ProductName}</h3>
-                      <div className='flex items-baseline gap-2'>
-                        <span className='text-lg font-bold text-pink-700'>
-                          {p.Price.toLocaleString('vi-VN')}₫
-                        </span>
-                        {p.OriginalPrice && (
-                          <span className='text-sm text-gray-500 line-through'>
-                            {p.OriginalPrice.toLocaleString('vi-VN')}₫
+                .map((p, idx) => {
+                  // compute a stable id for key and navigation
+                  const pid = p._id || p.ProductID || `guest-${currentPage}-${idx}`;
+                  return (
+                    <div
+                      key={pid}
+                      className='border rounded-lg overflow-hidden bg-white hover:shadow-md transition-shadow'
+                    >
+                      <div className='aspect-square bg-gray-100 relative'>
+                        {p.Image ? (
+                          <img
+                            src={p.Image}
+                            alt={p.ProductName}
+                            className='w-full h-full object-cover'
+                            loading='lazy'
+                          />
+                        ) : (
+                          <div className='w-full h-full flex items-center justify-center bg-gray-200 text-gray-400'>
+                            <span>Không có ảnh</span>
+                          </div>
+                        )}
+                        {p.IsFeatured && (
+                          <span className='absolute top-2 left-2 bg-pink-600 text-white text-xs px-2 py-0.5 rounded'>
+                            Nổi bật
                           </span>
                         )}
                       </div>
-                      <button className='mt-2 w-full px-3 py-2 text-sm rounded-md bg-gray-900 text-white hover:bg-gray-800'>
-                        Thêm vào giỏ
-                      </button>
+                      <div className='p-4 space-y-2'>
+                        <h3 className='font-semibold line-clamp-2'>{p.ProductName}</h3>
+                        <div className='flex items-baseline gap-2'>
+                          <span className='text-lg font-bold text-pink-700'>
+                            {p.Price.toLocaleString('vi-VN')}₫
+                          </span>
+                          {p.OriginalPrice && (
+                            <span className='text-sm text-gray-500 line-through'>
+                              {p.OriginalPrice.toLocaleString('vi-VN')}₫
+                            </span>
+                          )}
+                        </div>
+
+                        <div className='mt-3 flex gap-2'>
+                          <button
+                            onClick={() => addToCart(p, 1)}
+                            className='flex-1 px-3 py-2 text-sm rounded-md bg-gray-900 text-white hover:bg-gray-800'
+                          >
+                            Thêm vào giỏ
+                          </button>
+
+                          <Link
+                            to={`/products/${encodeURIComponent(pid)}`}
+                            state={{ product: p, pid }}
+                            className='flex-1 px-3 py-2 text-sm rounded-md bg-pink-600 text-white hover:bg-pink-700 text-center'
+                          >
+                            Xem chi tiết
+                          </Link>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
             </div>
 
             {/* Pagination */}
