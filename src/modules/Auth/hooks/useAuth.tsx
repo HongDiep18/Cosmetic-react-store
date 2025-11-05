@@ -144,13 +144,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setRole(role);
         console.log('==> [LOGIN] Role từ token:', role);
 
-        if (role === 'admin') {
-          console.log('==> [LOGIN] 🚀 Chuyển hướng đến /admin/dashboard');
-          // navigate("/admin/dashboard");
-        } else {
-          console.log('==> [LOGIN] 📡 Gọi refreshUser cho user thường...');
+        if (role === 'user') {
           await refreshUser();
-          console.log('==> [LOGIN] ✅ refreshUser thành công!');
         }
 
         console.log('==> [LOGIN]  refreshUser thành công!');
