@@ -703,6 +703,7 @@ export default function AdminProductsPage() {
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
           />
           <select
+            aria-label='tạm'
             value={categoryFilter}
             onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
               setCategoryFilter(e.target.value)
@@ -717,6 +718,7 @@ export default function AdminProductsPage() {
             ))}
           </select>
           <select
+            aria-label='tạm'
             value={statusFilter}
             onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value)}
             className='px-4 py-2 bg-surface-light border border-border rounded text-foreground focus:outline-none focus:border-primary'
@@ -738,6 +740,7 @@ export default function AdminProductsPage() {
           </p>
         </div>
         <Table
+          showActions={false}
           columns={[
             ...columns,
             {
@@ -777,8 +780,12 @@ export default function AdminProductsPage() {
                     size='small'
                     className='text-xs'
                   >
-                    <span className='hidden sm:inline' title='Vô hiệu hóa'>Vô hiệu hóa</span>
-                    <span className='sm:hidden' title='Vô hiệu'>Vô hiệu</span>
+                    <span className='hidden sm:inline' title='Vô hiệu hóa'>
+                      Vô hiệu hóa
+                    </span>
+                    <span className='sm:hidden' title='Vô hiệu'>
+                      Vô hiệu
+                    </span>
                   </AntButton>
                 </div>
               ),
