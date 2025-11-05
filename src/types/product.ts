@@ -5,6 +5,8 @@ export interface Product {
   ProductID: string;
   ProductName: string;
   Brand?: string | null;
+  BrandID?: string | null;
+  BrandName?: string | null;
   Description: string;
   Price: number;
   OriginalPrice?: number | null;

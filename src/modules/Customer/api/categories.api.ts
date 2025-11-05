@@ -1,5 +1,4 @@
 import apiClient from '~/lib/axios';
-import type { Category } from '~/data/categories';
 
 export interface CategoryResponse {
   CategoryID: string;
@@ -11,7 +10,7 @@ export interface CategoryResponse {
 /**
  * Fetch all categories from API
  */
-export const fetchCategories = async (): Promise<Category[]> => {
+export const fetchCategories = async (): Promise<CategoryResponse[]> => {
   try {
     console.log('🔄 Fetching categories from API...');
     let response;
@@ -43,7 +42,7 @@ export const fetchCategories = async (): Promise<Category[]> => {
 /**
  * Fetch single category by ID
  */
-export const fetchCategoryById = async (categoryId: string): Promise<Category> => {
+export const fetchCategoryById = async (categoryId: string): Promise<CategoryResponse> => {
   try {
     const response = await apiClient.get<CategoryResponse>(`/api/categories/${categoryId}`);
     return response.data;
