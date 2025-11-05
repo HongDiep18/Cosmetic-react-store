@@ -131,11 +131,13 @@ export function Footer() {
             <ul className='space-y-3 text-sm'>
               <li className='flex items-start gap-2'>
                 <span className='h-4 w-4 mt-0.5 text-gray-600 flex-shrink-0'>📍</span>
-                <span className='text-muted-foreground'>123 Đường ABC, Quận 1, TP.HCM</span>
+                <span className='text-muted-foreground'>
+                  150 Đường Tân Sơn Nhất, Quận Tân Phú, TP.HCM
+                </span>
               </li>
               <li className='flex items-center gap-2'>
                 <span className='h-4 w-4 text-gray-600 flex-shrink-0'>📞</span>
-                <span className='text-muted-foreground'>(028) 1234 5678</span>
+                <span className='text-muted-foreground'>(028) 3144 631</span>
               </li>
               <li className='flex items-center gap-2'>
                 <span className='h-4 w-4 text-gray-600 flex-shrink-0'>✉️</span>

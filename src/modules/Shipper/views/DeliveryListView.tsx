@@ -1,33 +1,113 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { mockDeliveries } from '../api/mockData';
 import DeliveryDetailModal from '../components/DeliveryDetailModal';
 import { Delivery, DeliveryStatus } from '~/types/shipper';
+import { getDeliveries } from '../api/shipper.api';
 
 export default function DeliveryListView() {
   const [selectedDeliveryId, setSelectedDeliveryId] = useState<string | null>(null);
   const [activeStatus, setActiveStatus] = useState<DeliveryStatus>(DeliveryStatus.PENDING);
 
-  // keep a local copy so UI can update immediately (mocked behaviour)
-  const [deliveries, setDeliveries] = useState<Delivery[]>(mockDeliveries);
-
-  const filteredDeliveries = deliveries.filter((d: Delivery) => d.status === activeStatus);
+  const [deliveries, setDeliveries] = useState<Delivery[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const statusLabels = {
     [DeliveryStatus.PENDING]: 'Chờ lấy hàng',
     [DeliveryStatus.IN_TRANSIT]: 'Đang giao',
     [DeliveryStatus.DELIVERED]: 'Đã giao',
-    // [DeliveryStatus.ACCEPTED]: 'Đã nhận',
     [DeliveryStatus.FAILED]: 'Thất bại',
   };
+
+  useEffect(() => {
+    // load deliveries for the active tab
+    loadDeliveries(activeStatus).catch((e) => console.warn('loadDeliveries error', e));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeStatus]);
+
+  const normalizeStatus = (s: string) => {
+    const lower = String(s).toLowerCase();
+    // Map API status values to DeliveryStatus enum
+    // API returns: "Delivered", "Shipped", "Processing", "Pending", "Cancelled"
+    if (lower === 'delivered') return DeliveryStatus.DELIVERED;
+    if (lower === 'shipped') return DeliveryStatus.IN_TRANSIT;
+    if (lower === 'processing' || lower === 'pending') return DeliveryStatus.PENDING;
+    if (lower === 'cancelled' || lower.includes('fail')) return DeliveryStatus.FAILED;
+    if (lower.includes('in_transit') || lower.includes('transit')) return DeliveryStatus.IN_TRANSIT;
+    if (lower.includes('accept')) return DeliveryStatus.ACCEPTED;
+    // Default to pending for unknown statuses
+    return DeliveryStatus.PENDING;
+  };
+
+  async function loadDeliveries(_status: DeliveryStatus) {
+    setLoading(true);
+    setError(null);
+    try {
+      // Get all deliveries from API (returns array directly)
+      const shipments = await getDeliveries();
+
+      // Convert API response format to our Delivery type
+      const normalized: Delivery[] = shipments.map((it: any) => {
+        // API response format:
+        // {
+        //   "ShipmentID": "6900b1a0c12e61a29c18dd01",
+        //   "TrackingNumber": "GHTK_10019",
+        //   "CustomerName": "Nguyễn Văn An",
+        //   "ShippingAddress": "123 Đường Nguyễn Huệ, Quận 1, TP. HCM",
+        //   "CODAmount": 0.0,
+        //   "Status": "Delivered"
+        // }
+        // Use ShipmentID as primary ID for API calls, fallback to TrackingNumber
+        const shipmentId = it.ShipmentID || it.TrackingNumber || it.OrderID || it.id;
+        const trackingNumber = it.TrackingNumber || it.trackingNumber || shipmentId;
+        const statusFromApi = it.Status || it.ShipmentStatus || it.status || it.OrderStatus || '';
+
+        return {
+          id: String(shipmentId), // Use ShipmentID for API calls
+          trackingNumber,
+          status: normalizeStatus(statusFromApi),
+          address: it.ShippingAddress || it.address || '',
+          customerName: it.CustomerName || it.customerName || '',
+          customerPhone: it.CustomerPhone || it.customerPhone || '',
+          codAmount: it.CODAmount || it.CodAmount || it.codAmount || it.TotalAmount || 0,
+          items: (it.Items || []).map((x: any) => ({
+            id: x.ProductID || x.id,
+            name: x.ProductName || x.name,
+            quantity: x.Quantity || x.quantity,
+            price: x.Price || x.price,
+          })),
+        } as Delivery;
+      });
+
+      setDeliveries(normalized);
+    } catch (err: any) {
+      console.error('Failed loading deliveries from API', err);
+      // Use mock data as fallback when API fails
+      setError('Lỗi tải danh sách đơn hàng: ' + (err?.message || String(err)));
+      setDeliveries(mockDeliveries);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const filteredDeliveries = deliveries.filter((d: Delivery) => d.status === activeStatus);
 
   const handleSelectDelivery = (id: string) => {
     setSelectedDeliveryId(id);
   };
 
-  const handleMarkFailed = (id: string) => {
-    setDeliveries((prev) =>
-      prev.map((d) => (d.id === id ? { ...d, status: DeliveryStatus.FAILED } : d)),
-    );
+  const handleMarkFailed = async (id: string) => {
+    try {
+      const { updateDeliveryStatus } = await import('../api/shipper.api');
+      await updateDeliveryStatus(id, DeliveryStatus.FAILED);
+      // refresh current tab
+      await loadDeliveries(activeStatus);
+    } catch (err: any) {
+      console.error('Failed to update status on backend, fallback to local update', err);
+      setDeliveries((prev) =>
+        prev.map((d) => (d.id === id ? { ...d, status: DeliveryStatus.FAILED } : d)),
+      );
+    }
   };
 
   return (
@@ -51,8 +131,15 @@ export default function DeliveryListView() {
         </nav>
 
         {/* Delivery List */}
+        {error && (
+          <div className='mb-4 rounded-md bg-red-50 p-3 text-sm text-red-700'>Lỗi: {error}</div>
+        )}
         <div className='space-y-4'>
-          {filteredDeliveries.length === 0 ? (
+          {loading ? (
+            <div className='text-center py-12'>
+              <p className='text-gray-500'>Đang tải danh sách...</p>
+            </div>
+          ) : filteredDeliveries.length === 0 ? (
             <div className='text-center py-12'>
               <p className='text-gray-500'>Không có đơn hàng nào</p>
             </div>

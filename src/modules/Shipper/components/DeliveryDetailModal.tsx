@@ -1,10 +1,59 @@
-import { mockDeliveryDetail } from '../api/mockData';
-import type { DeliveryDetailModalProps, Delivery } from '~/types/shipper';
+import { useEffect, useState } from 'react';
+import type { DeliveryDetailModalProps } from '~/types/shipper';
+import { getDeliveryById } from '../api/shipper.api';
 
-export default function DeliveryDetailModal({ onClose }: DeliveryDetailModalProps) {
-  const delivery: Delivery = mockDeliveryDetail as Delivery; // cast to Delivery so optional fields like notes are allowed
+type ApiItem = {
+  ProductID: string;
+  ProductName: string;
+  Quantity: number;
+  Price: number;
+};
 
-  const totalAmount = delivery.items.reduce((sum, it) => sum + it.price * it.quantity, 0);
+type ApiShipment = {
+  TrackingNumber: string;
+  ShipmentStatus: string; // e.g. "ShipmentStatus.DELIVERED"
+  OrderID: string;
+  ShippingAddress: string;
+  TotalAmount: number;
+  OrderStatus: string;
+  CustomerName: string;
+  CustomerPhone: string;
+  Items: ApiItem[];
+  Notes?: string;
+};
+
+export default function DeliveryDetailModal({ _deliveryId, onClose }: DeliveryDetailModalProps) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [shipment, setShipment] = useState<ApiShipment | null>(null);
+
+  useEffect(() => {
+    if (!_deliveryId) return;
+    let mounted = true;
+
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        // Use axios client to include authentication headers
+        const data: ApiShipment = await getDeliveryById(_deliveryId);
+        if (mounted) setShipment(data);
+      } catch (err: any) {
+        console.error('Failed to load shipment', err);
+        if (mounted) setError(err?.response?.data?.message || err?.message || String(err));
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+
+    load();
+    return () => {
+      mounted = false;
+    };
+  }, [_deliveryId]);
+
+  const totalAmount =
+    shipment?.TotalAmount ?? shipment?.Items?.reduce((s, it) => s + it.Price * it.Quantity, 0) ?? 0;
 
   return (
     <div className='fixed inset-0 bg-black/50 flex items-center justify-center'>
@@ -20,69 +69,75 @@ export default function DeliveryDetailModal({ onClose }: DeliveryDetailModalProp
           </button>
         </div>
 
-        <div className='space-y-6'>
-          {/* Thông tin khách hàng */}
-          <section className='space-y-2'>
-            <h3 className='font-semibold'>Thông tin khách hàng</h3>
-            <div className='grid grid-cols-2 gap-4'>
-              <div>
-                <p className='text-sm text-gray-500'>Tên khách hàng</p>
-                <p>{delivery.customerName}</p>
-              </div>
-              <div>
-                <p className='text-sm text-gray-500'>Số điện thoại</p>
-                <p>{delivery.customerPhone}</p>
-              </div>
-            </div>
-          </section>
-
-          <section className='grid grid-cols-2 gap-4'>
-            <div>
-              <p className='text-sm text-gray-500'>Mã vận đơn</p>
-              <p className='font-medium'>{delivery.trackingNumber}</p>
-            </div>
-          </section>
-
-          {/* Địa chỉ giao hàng */}
-          <section className='space-y-2'>
-            <h3 className='font-semibold'>Địa chỉ giao hàng</h3>
-            <p>{delivery.address}</p>
-          </section>
-
-          {/* Danh sách sản phẩm */}
-          <section className='space-y-2'>
-            <h3 className='font-semibold'>Sản phẩm</h3>
-            <div className='border rounded-lg divide-y'>
-              {delivery.items.map((item) => (
-                <div key={item.id} className='p-3 flex justify-between items-center'>
-                  <div>
-                    <p>{item.name}</p>
-                    <p className='text-sm text-gray-500'>x{item.quantity}</p>
-                  </div>
-                  <div className='text-right'>
-                    <p className='font-medium'>{item.price.toLocaleString('vi-VN')}₫</p>
-                    <p className='text-sm text-gray-500'>
-                      {(item.price * item.quantity).toLocaleString('vi-VN')}₫
-                    </p>
-                  </div>
+        {loading ? (
+          <div className='py-12 text-center'>Đang tải...</div>
+        ) : error ? (
+          <div className='py-6 text-center text-red-600'>Lỗi: {error}</div>
+        ) : !shipment ? (
+          <div className='py-6 text-center text-gray-600'>Không tìm thấy đơn hàng</div>
+        ) : (
+          <div className='space-y-6'>
+            <section className='space-y-2'>
+              <h3 className='font-semibold'>Thông tin khách hàng</h3>
+              <div className='grid grid-cols-2 gap-4'>
+                <div>
+                  <p className='text-sm text-gray-500'>Tên khách hàng</p>
+                  <p>{shipment.CustomerName}</p>
                 </div>
-              ))}
-            </div>
-            <div className='text-right font-medium text-lg'>
-              Tổng cộng: {totalAmount.toLocaleString('vi-VN')}₫
-            </div>
-          </section>
-
-          {/* Thông tin vận chuyển */}
-
-          {/* Ghi chú */}
-          {delivery.notes && (
-            <section>
-              <h3 className='font-semibold mb-2'>Ghi chú</h3>
-              <p className='text-gray-600'>{delivery.notes}</p>
+                <div>
+                  <p className='text-sm text-gray-500'>Số điện thoại</p>
+                  <p>{shipment.CustomerPhone}</p>
+                </div>
+              </div>
             </section>
-          )}
-        </div>
+
+            <section className='space-y-2'>
+              <h3 className='font-semibold'>Địa chỉ giao hàng</h3>
+              <p>{shipment.ShippingAddress}</p>
+            </section>
+
+            <section className='space-y-2'>
+              <h3 className='font-semibold'>Sản phẩm</h3>
+              <div className='border rounded-lg divide-y'>
+                {shipment.Items.map((item) => (
+                  <div key={item.ProductID} className='p-3 flex justify-between items-center'>
+                    <div>
+                      <p>{item.ProductName}</p>
+                      <p className='text-sm text-gray-500'>x{item.Quantity}</p>
+                    </div>
+                    <div className='text-right'>
+                      <p className='font-medium'>{item.Price.toLocaleString('vi-VN')}₫</p>
+                      <p className='text-sm text-gray-500'>
+                        {(item.Price * item.Quantity).toLocaleString('vi-VN')}₫
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className='text-right font-medium text-lg'>
+                Tổng cộng: {totalAmount.toLocaleString('vi-VN')}₫
+              </div>
+            </section>
+
+            <section className='grid grid-cols-2 gap-4'>
+              <div>
+                <p className='text-sm text-gray-500'>Mã vận đơn</p>
+                <p className='font-medium'>{shipment.TrackingNumber}</p>
+              </div>
+              <div>
+                <p className='text-sm text-gray-500'>Trạng thái</p>
+                <p className='font-medium'>{shipment.ShipmentStatus}</p>
+              </div>
+            </section>
+
+            {shipment.Notes && (
+              <section>
+                <h3 className='font-semibold mb-2'>Ghi chú</h3>
+                <p className='text-gray-600'>{shipment.Notes}</p>
+              </section>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
