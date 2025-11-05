@@ -9,7 +9,7 @@ import ProductForm from '../Products/InlineProductForm';
 import type { AdminProduct } from '~/types/admin';
 import type { Category } from '~/types/admin';
 
-export default function ProductsPage() {
+export default function AdminProductsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -507,10 +507,26 @@ export default function ProductsPage() {
     {
       key: 'stock',
       label: 'Tồn kho',
+      render: (product: AdminProduct) => (
+        <span
+          className='block text-center text-xs px-2 py-0.5 rounded w-[64px] truncate'
+          title={String(product.stock)}
+        >
+          {product.stock}
+        </span>
+      ),
     },
     {
       key: 'rating',
       label: 'Đánh giá',
+      render: (product: AdminProduct) => (
+        <span
+          className='block text-center text-xs px-2 py-0.5 rounded w-[72px] truncate'
+          title={product.rating}
+        >
+          {product.rating}
+        </span>
+      ),
     },
     {
       key: 'status',
@@ -759,10 +775,10 @@ export default function ProductsPage() {
                       });
                     }}
                     size='small'
-                    className='text-xs w-full'
+                    className='text-xs'
                   >
-                    <span className='hidden sm:inline'>Vô hiệu hóa</span>
-                    <span className='sm:hidden'>Vô hiệu</span>
+                    <span className='hidden sm:inline' title='Vô hiệu hóa'>Vô hiệu hóa</span>
+                    <span className='sm:hidden' title='Vô hiệu'>Vô hiệu</span>
                   </AntButton>
                 </div>
               ),

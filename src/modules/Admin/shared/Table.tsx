@@ -1,10 +1,12 @@
-interface Column {
+import type { ReactNode } from 'react';
+interface Column<T = Record<string, unknown>> {
   key: string;
   label: string;
+  render?: (row: T) => ReactNode;
 }
 
 interface TableProps<T extends Record<string, unknown>> {
-  columns: Column[];
+  columns: Column<T>[];
   data: T[];
 }
 
@@ -27,21 +29,18 @@ export default function Table<T extends Record<string, unknown>>({ columns, data
 
   return (
     <div className='bg-surface border border-border rounded-lg overflow-hidden'>
-      <div className='overflow-x-auto'>
-        <table className='w-full'>
+      <div className='overflow-x-hidden'>
+        <table className='w-full table-fixed'>
           <thead>
             <tr className='border-b border-border bg-surface-light'>
               {columns.map((column) => (
                 <th
                   key={column.key}
-                  className='text-left py-4 px-6 text-sm font-semibold text-foreground-muted'
+                  className='text-left py-4 px-6 text-sm font-semibold text-foreground-muted truncate'
                 >
                   {column.label}
                 </th>
               ))}
-              <th className='text-left py-4 px-6 text-sm font-semibold text-foreground-muted'>
-                Hành động
-              </th>
             </tr>
           </thead>
           <tbody>
@@ -51,50 +50,45 @@ export default function Table<T extends Record<string, unknown>>({ columns, data
                 className='border-b border-border hover:bg-surface-light transition-colors'
               >
                 {columns.map((column) => (
-                  <td key={column.key} className='py-4 px-6 text-sm text-foreground'>
-                    {(() => {
-                      const cell = row[column.key] as unknown;
-                      if (typeof cell === 'string' && cell.includes('⭐'))
-                        return <span>{cell}</span>;
-                      if (
-                        typeof cell === 'string' &&
-                        (cell.includes('Đã') ||
-                          cell.includes('Đang') ||
-                          cell.includes('Chờ') ||
-                          cell.includes('Hoạt') ||
-                          cell.includes('Vô') ||
-                          cell.includes('Sắp'))
-                      ) {
-                        return (
-                          <span
-                            className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(
-                              cell,
-                            )}`}
-                          >
-                            {cell}
-                          </span>
-                        );
-                      }
-                      return cell as React.ReactNode;
-                    })()}
+                  <td key={column.key} className='py-4 px-6 text-sm text-foreground overflow-hidden'>
+                    {column.render
+                      ? column.render(row as any)
+                      : (() => {
+                          const cell = row[column.key] as unknown;
+                          if (typeof cell === 'string' && cell.includes('⭐'))
+                            return <span>{cell}</span>;
+                          if (
+                            typeof cell === 'string' &&
+                            (cell.includes('Đã') ||
+                              cell.includes('Đang') ||
+                              cell.includes('Chờ') ||
+                              cell.includes('Hoạt') ||
+                              cell.includes('Vô') ||
+                              cell.includes('Sắp'))
+                          ) {
+                            return (
+                              <span
+                                className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(
+                                  cell,
+                                )}`}
+                              >
+                                {cell}
+                              </span>
+                            );
+                          }
+                          // Mặc định: nếu là string thì hiển thị ellipsis khi vượt quá độ rộng ô
+                          if (typeof cell === 'string') {
+                            return (
+                              <div className='truncate max-w-[240px] min-w-0' title={cell}>
+                                {cell}
+                              </div>
+                            );
+                          }
+                          return cell as ReactNode;
+                        })()}
                   </td>
                 ))}
-                <td className='py-4 px-6 text-sm'>
-                  <div className='flex gap-2'>
-                    {row.actions ? (
-                      (row.actions as React.ReactNode)
-                    ) : (
-                      <>
-                        <button className='text-primary hover:text-primary-light transition-colors'>
-                          Xem
-                        </button>
-                        <button className='text-primary hover:text-primary-light transition-colors'>
-                          Sửa
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </td>
+                
               </tr>
             ))}
           </tbody>
