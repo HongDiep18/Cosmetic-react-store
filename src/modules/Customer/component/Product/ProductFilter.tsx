@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
-import { cosmeticBrands } from '~/data/categories';
 import { useCategories } from '~/modules/Customer/hooks/useCategories';
-import { fetchCategories } from '~/modules/Customer/api/categories.api';
+import { useBrands } from '~/modules/Customer/hooks/useBrands';
 
 interface ProductFiltersProps {
   onFilterChange: (filters: FilterState) => void;
@@ -15,16 +14,14 @@ export interface FilterState {
 
 export function ProductFilters({ onFilterChange }: ProductFiltersProps) {
   const { data: categories = [], isLoading, error } = useCategories();
+  const { data: brands = [], isLoading: isLoadingBrands, error: brandsError } = useBrands();
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 3000000]);
 
   const uniqueBrands = useMemo(() => {
-    const normalized = cosmeticBrands
-      .map((b) => (typeof b === 'string' ? b.trim() : b))
-      .filter(Boolean);
-    return Array.from(new Set(normalized));
-  }, []);
+    return (brands || []).map((b) => ({ id: b.id, name: b.BrandName }));
+  }, [brands]);
 
   const handleCategoryChange = (category: string, checked: boolean) => {
     const newCategories = checked
@@ -96,18 +93,24 @@ export function ProductFilters({ onFilterChange }: ProductFiltersProps) {
 
       <div className='space-y-3'>
         <h4 className='font-medium'>Thương hiệu</h4>
-        <div className='space-y-2 max-h-48 overflow-y-auto'>
-          {uniqueBrands.map((brand) => (
-            <label key={brand} className='flex items-center gap-2 text-sm'>
-              <input
-                type='checkbox'
-                checked={selectedBrands.includes(brand)}
-                onChange={(e) => handleBrandChange(brand, e.target.checked)}
-              />
-              <span>{brand}</span>
-            </label>
-          ))}
-        </div>
+        {isLoadingBrands ? (
+          <div className='text-sm text-gray-500'>Đang tải thương hiệu...</div>
+        ) : brandsError ? (
+          <div className='text-sm text-red-500'>Không thể tải thương hiệu</div>
+        ) : (
+          <div className='space-y-2 max-h-48 overflow-y-auto'>
+            {uniqueBrands.map((brand) => (
+              <label key={brand.id} className='flex items-center gap-2 text-sm'>
+                <input
+                  type='checkbox'
+                  checked={selectedBrands.includes(brand.name)}
+                  onChange={(e) => handleBrandChange(brand.name, e.target.checked)}
+                />
+                <span>{brand.name}</span>
+              </label>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className='space-y-3'>

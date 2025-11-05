@@ -13,6 +13,8 @@ function normalizeProduct(raw: RawProduct): Product {
     ...raw,
     ProductID: raw.ProductID ?? resolvedId ?? '',
     _id: raw._id ?? resolvedId ?? undefined,
+    BrandID: raw.BrandID ?? raw.brandId ?? null,
+    BrandName: raw.BrandName ?? raw.brandName ?? raw.Brand ?? null,
   } as any;
 
   return normalized as Product;

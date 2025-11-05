@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchCategories, fetchCategoryById } from '../api/categories.api';
-import { mockCategories } from '~/data/categories';
 
 /**
  * Hook to fetch all categories from API
@@ -12,8 +11,6 @@ export const useCategories = () => {
     queryFn: fetchCategories,
     staleTime: 5 * 60 * 1000, // Cache for 5 minutes
     retry: 2,
-    // Use mock data as placeholder while loading
-    placeholderData: mockCategories,
   });
 };
 
