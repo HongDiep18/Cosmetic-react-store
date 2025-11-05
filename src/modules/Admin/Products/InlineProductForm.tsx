@@ -162,8 +162,18 @@ const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: Produc
           return;
         }
       } else {
-        // Sử dụng ảnh cũ nếu có
-        imageUrl = previewImage;
+        // Khi edit không chọn ảnh mới, giữ lại URL ảnh cũ từ initialValues (không dùng previewImage vì đã bị convert)
+        if (mode === 'edit' && initialValues) {
+          imageUrl =
+            initialValues.ImageURL ||
+            initialValues.Image ||
+            initialValues.image ||
+            initialValues.imageUrl ||
+            '';
+        } else {
+          // Nếu không có ảnh cũ và không có file mới
+          imageUrl = '';
+        }
       }
 
       if (!imageUrl) {

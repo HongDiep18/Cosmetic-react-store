@@ -59,7 +59,7 @@ export async function apiMe(): Promise<User> {
 }
 
 export async function apiLogout(): Promise<{ message: string }> {
-  const res = await apiClient.post('/auth/logout');
+  const res = await apiClient.post('api/auth/logout');
   return res.data;
 }
 
