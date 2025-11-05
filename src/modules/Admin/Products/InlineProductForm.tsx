@@ -216,7 +216,11 @@ const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: Produc
   };
 
   return (
-    <Form form={form} layout='vertical' onFinish={handleSubmit}>
+    <Form
+      form={form}
+      layout='vertical'
+      onFinish={handleSubmit}
+    >
       <div className='grid grid-cols-1 lg:grid-cols-2 gap-4'>
         {/* Phần 1: Thông tin cơ bản */}
         <div className='space-y-2'>
@@ -292,7 +296,6 @@ const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: Produc
           <Form.Item label='Hình ảnh' required style={{ marginBottom: 12 }}>
             <div style={{ position: 'relative' }}>
               <input
-                aria-label='tạm'
                 ref={fileInputRef}
                 type='file'
                 accept='image/*'

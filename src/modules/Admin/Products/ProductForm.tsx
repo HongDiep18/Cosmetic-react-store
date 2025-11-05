@@ -414,7 +414,6 @@ export default function ProductForm({
         <Form.Item label='Hình ảnh' required tooltip='Vui lòng chọn ảnh sản phẩm (chỉ 1 ảnh)'>
           <div style={{ position: 'relative' }}>
             <input
-              aria-label='tạm'
               ref={fileInputRef}
               type='file'
               accept='image/*'

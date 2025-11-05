@@ -79,6 +79,19 @@ export default function ProductsView() {
       return;
     }
 
+    // Chuẩn hóa CategoryID từ form (hỗ trợ nhiều biến thể)
+    const normalizedCategoryId =
+      (values as any).CategoryID ||
+      (values as any).categoryId ||
+      (values as any).CategoryId ||
+      (values as any).categoryID ||
+      '';
+
+    if (!normalizedCategoryId || String(normalizedCategoryId).trim() === '') {
+      message.error('Vui lòng chọn danh mục!');
+      return;
+    }
+
     const payload = {
       ProductName: values.name,
       Description: (values as any).description || '',
@@ -86,7 +99,7 @@ export default function ProductsView() {
       Stock: Number((values as any).quantity ?? (values as any).stock ?? 0),
       Status: values.status || 'Available',
       Image: String(imageUrl), // Convert sang string
-      CategoryID: (values as any).CategoryID,
+      CategoryID: String(normalizedCategoryId),
     };
 
     console.log('🔵 ProductsView - Payload to API:', payload);
