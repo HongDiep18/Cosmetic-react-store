@@ -39,9 +39,9 @@ export function Header() {
             >
               Sản phẩm
             </Link>
-            <Link to='/' className='text-sm font-medium hover:text-pink-700 transition-colors'>
+            {/* <Link to='/' className='text-sm font-medium hover:text-pink-700 transition-colors'>
               Giới thiệu
-            </Link>
+            </Link> */}
           </nav>
 
           {/* Search Bar */}
@@ -138,9 +138,9 @@ export function Header() {
                 <Link to='/products' className='block px-3 py-2 rounded hover:bg-gray-100'>
                   Sản phẩm
                 </Link>
-                <Link to='/' className='block px-3 py-2 rounded hover:bg-gray-100'>
+                {/* <Link to='/' className='block px-3 py-2 rounded hover:bg-gray-100'>
                   Giới thiệu
-                </Link>
+                </Link> */}
                 {!token && (
                   <div>
                     <Link to='/auth' className='block px-3 py-2 rounded hover:bg-gray-100'>

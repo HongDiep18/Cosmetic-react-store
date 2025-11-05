@@ -167,9 +167,9 @@ export default function AuthForm() {
 
       {mode === 'login' && (
         <div className='mt-4 text-center'>
-          <Link to='/auth/forgot-password' className='text-sm text-gray-600 hover:text-gray-900'>
+          {/* <Link to='/auth/forgot-password' className='text-sm text-gray-600 hover:text-gray-900'>
             Quên mật khẩu?
-          </Link>
+          </Link> */}
         </div>
       )}
     </div>

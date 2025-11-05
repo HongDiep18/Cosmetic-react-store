@@ -18,7 +18,7 @@ const apiClient = axios.create({
 
 // Attach bearer token if available
 apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('access_token') || 'FAKE_TEST_TOKEN';
+  const token = localStorage.getItem('access_token');
   if (token) {
     if (config.headers && typeof (config.headers as any).set === 'function') {
       // AxiosHeaders instance
@@ -36,14 +36,25 @@ apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     if (error?.response?.status === 401) {
+      // remove token to avoid further automatic auth attempts
       localStorage.removeItem('access_token');
-      // Avoid infinite loops in SPA navigation: simple hard reload to /auth
+      // Prevent many requests from causing repeated reloads/navigation.
+      // Use sessionStorage flag so we only redirect once per session.
       if (typeof window !== 'undefined') {
-        const currentHash = window.location.hash || '';
-        if (!currentHash.includes('#/auth')) {
-          window.location.hash = '#/auth';
-        } else {
-          window.location.reload();
+        try {
+          const alreadyRedirected = sessionStorage.getItem('spa_auth_redirect');
+          if (!alreadyRedirected) {
+            sessionStorage.setItem('spa_auth_redirect', '1');
+            // navigate to the auth route (hash router used in this app)
+            window.location.hash = '#/auth';
+          }
+          // otherwise, do nothing further here to avoid reload loops
+        } catch (e) {
+          // sessionStorage may be unavailable in some environments; fallback safely
+          const currentHash = window.location.hash || '';
+          if (!currentHash.includes('#/auth')) {
+            window.location.hash = '#/auth';
+          }
         }
       }
     }
