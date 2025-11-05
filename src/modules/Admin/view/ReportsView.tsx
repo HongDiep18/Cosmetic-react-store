@@ -1,5 +1,3 @@
-
-
 import { useEffect, useState } from 'react';
 import {
   ResponsiveContainer,
@@ -281,4 +279,3 @@ export default function ReportsPage() {
     </div>
   );
 }
-

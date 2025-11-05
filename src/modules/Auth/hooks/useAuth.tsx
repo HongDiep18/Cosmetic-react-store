@@ -8,11 +8,12 @@ import {
   type RegisterRequest,
   type User,
 } from '../api/auth.api';
-
+import { jwtDecode } from 'jwt-decode';
 type AuthContextValue = {
   user: User | null;
   token: string | null;
   loading: boolean;
+  role: string | null;
   error: string | null;
   login: (payload: LoginRequest) => Promise<void>;
   register: (payload: RegisterRequest) => Promise<void>;
@@ -27,6 +28,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('access_token'));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [role, setRole] = useState<string | null>(null);
+
   // initial load refresh will be placed after refreshUser is declared
 
   // function extractErrorMessage(e: any): string {
@@ -117,12 +120,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   //   },
   //   [refreshUser],
   // );
-
   const login = useCallback(
     async (payload: LoginRequest) => {
       setLoading(true);
       setError(null);
-
       console.log('==> [LOGIN] Payload gửi đi:', payload);
 
       try {
@@ -131,17 +132,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         const accessToken = res.AccessToken;
         if (!accessToken) {
-          console.error('==> [LOGIN] ❌ Không có AccessToken trong phản hồi:', res);
           throw new Error('Phản hồi không hợp lệ từ server (thiếu AccessToken)');
         }
 
         localStorage.setItem('access_token', accessToken);
-        console.log('==> [LOGIN]  Access token đã lưu:', accessToken);
-
         setToken(accessToken);
 
-        console.log('==> [LOGIN] 📡 Gọi refreshUser để lấy thông tin người dùng...');
-        await refreshUser();
+        // 🔍 Giải mã token để lấy role
+        const decoded: any = jwtDecode(accessToken);
+        const role = decoded?.role?.toLowerCase();
+        setRole(role);
+        console.log('==> [LOGIN] Role từ token:', role);
+
+        if (role === 'admin') {
+          console.log('==> [LOGIN] 🚀 Chuyển hướng đến /admin/dashboard');
+          // navigate("/admin/dashboard");
+        } else {
+          console.log('==> [LOGIN] 📡 Gọi refreshUser cho user thường...');
+          await refreshUser();
+          console.log('==> [LOGIN] ✅ refreshUser thành công!');
+        }
+
         console.log('==> [LOGIN]  refreshUser thành công!');
       } catch (e: any) {
         console.error('==> [LOGIN] ❌ Lỗi khi đăng nhập:', e);
@@ -203,8 +214,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [token, user, refreshUser]);
 
   const value = useMemo(
-    () => ({ user, token, loading, error, login, register, logout, refreshUser }),
-    [user, token, loading, error, login, register, logout, refreshUser],
+    () => ({ user, token, role, loading, error, login, register, logout, refreshUser }),
+    [user, token, role, loading, error, login, register, logout, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

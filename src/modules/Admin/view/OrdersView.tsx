@@ -98,6 +98,7 @@ export default function OrdersPage() {
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
           />
           <select
+            aria-label='tạm'
             value={statusFilter}
             onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value)}
             className='px-4 py-2 bg-surface-light border border-border rounded text-foreground focus:outline-none focus:border-primary'
@@ -109,6 +110,7 @@ export default function OrdersPage() {
             <option value='Đã giao'>Đã giao</option>
           </select>
           <select
+            aria-label='tạm'
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
             className='px-4 py-2 bg-surface-light border border-border rounded text-foreground focus:outline-none focus:border-primary'

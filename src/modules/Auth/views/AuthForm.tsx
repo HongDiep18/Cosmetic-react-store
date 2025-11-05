@@ -5,7 +5,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons';
 
 export default function AuthForm() {
-  const { login, register, loading, error, token } = useAuth();
+  const { login, register, loading, error, token, role } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
@@ -26,8 +26,12 @@ export default function AuthForm() {
 
   useEffect(() => {
     if (token) {
-      const from = (location.state as any)?.from?.pathname || '/profile';
-      navigate(from, { replace: true });
+      if (role === 'admin') {
+        navigate('/admin', { replace: true });
+      } else {
+        const from = (location.state as any)?.from?.pathname || '/profile';
+        navigate(from, { replace: true });
+      }
     }
   }, [token, location.state, navigate]);
 

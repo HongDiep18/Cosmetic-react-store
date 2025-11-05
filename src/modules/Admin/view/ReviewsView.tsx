@@ -73,6 +73,7 @@ export default function ReviewsPage() {
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
           />
           <select
+            aria-label='tạm'
             value={statusFilter}
             onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value)}
             className='px-4 py-2 bg-surface-light border border-border rounded text-foreground focus:outline-none focus:border-primary'
@@ -82,6 +83,7 @@ export default function ReviewsPage() {
             <option value='Chờ duyệt'>Chờ duyệt</option>
           </select>
           <select
+            aria-label='tạm'
             value={ratingFilter}
             onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setRatingFilter(e.target.value)}
             className='px-4 py-2 bg-surface-light border border-border rounded text-foreground focus:outline-none focus:border-primary'
