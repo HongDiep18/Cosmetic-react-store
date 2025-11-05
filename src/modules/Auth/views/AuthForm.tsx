@@ -28,6 +28,8 @@ export default function AuthForm() {
     if (token) {
       if (role === 'admin') {
         navigate('/admin', { replace: true });
+      } else if (role === 'shipper') {
+        navigate('/shipper-management', { replace: true });
       } else {
         const from = (location.state as any)?.from?.pathname || '/profile';
         navigate(from, { replace: true });
