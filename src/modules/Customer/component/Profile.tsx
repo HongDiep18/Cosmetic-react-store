@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { mockOrders } from '~/data/mockData';
+import { getMyOrdersHydrated } from '~/modules/Customer/api/orders.api';
+import type { Order, CartItem } from '~/types/product';
 import { useAuth } from '~/modules/Auth/hooks/useAuth';
 
 export default function ProfilePage() {
@@ -17,6 +18,11 @@ export default function ProfilePage() {
   });
 
   const [isEditing, setIsEditing] = useState(false);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const pageSize = 5;
 
   useEffect(() => {
     if (defaultTab) {
@@ -33,6 +39,30 @@ export default function ProfilePage() {
       address: user?.Address || '',
     });
   }, [user]);
+
+  // Fetch my orders when switching to orders tab
+  useEffect(() => {
+    const fetchOrders = async () => {
+      if (activeTab !== 'orders') return;
+      try {
+        setOrdersLoading(true);
+        setOrdersError(null);
+        setCurrentPage(1);
+        console.log('🔄 Fetching orders...');
+        const list = await getMyOrdersHydrated();
+        console.log('✅ Orders received:', list);
+        console.log('📦 Orders count:', Array.isArray(list) ? list.length : 0);
+        setOrders(Array.isArray(list) ? list : []);
+      } catch (e: any) {
+        console.error('❌ Error fetching orders:', e);
+        setOrders([]);
+        setOrdersError(e?.response?.data?.detail || e?.message || 'Không thể tải đơn hàng');
+      } finally {
+        setOrdersLoading(false);
+      }
+    };
+    fetchOrders();
+  }, [activeTab]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setUserData({ ...userData, [e.target.name]: e.target.value });
@@ -201,37 +231,38 @@ export default function ProfilePage() {
 
           {activeTab === 'orders' && (
             <div className='space-y-4'>
-              {mockOrders.length > 0 ? (
-                mockOrders.map((order) => (
-                  <div key={order.OrderID} className='border rounded-lg bg-white'>
+              {ordersLoading && (
+                <div className='border rounded-lg bg-white p-6 text-center text-gray-600'>
+                  Đang tải đơn hàng...
+                </div>
+              )}
+              {!ordersLoading && ordersError && (
+                <div className='border rounded-lg bg-white p-6 text-center text-red-600 text-sm'>
+                  {ordersError}
+                </div>
+              )}
+              {!ordersLoading && !ordersError && orders.length > 0 ? (
+                <>
+                  {orders
+                    .slice((currentPage - 1) * pageSize, currentPage * pageSize)
+                    .map((order) => (
+                  <div key={(order as any).OrderID || (order as any)._id || (order as any).id} className='border rounded-lg bg-white'>
                     <div className='p-6'>
                       <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-4'>
                         <div>
-                          <div className='text-lg font-semibold'>Đơn hàng #{order.OrderID}</div>
+                          <div className='text-lg font-semibold'>Đơn hàng #{(order as any).OrderID || (order as any)._id || (order as any).id}</div>
                           <p className='text-sm text-gray-600'>
-                            Đặt ngày: {new Date(order.CreatedAt).toLocaleDateString('vi-VN')}
+                            Đặt ngày: {new Date((order as any).OrderDate || (order as any).CreatedAt).toLocaleDateString('vi-VN')}
                           </p>
                         </div>
                         <div className='flex flex-col sm:items-end gap-2'>
-                          {getStatusBadge(order.Status)}
-                          <p className='text-sm text-gray-600'>
-                            {getDeliveryStatusText(order.DeliveryStatus)}
-                          </p>
+                          {getStatusBadge(String((order as any).Status || '').toLowerCase())}
                         </div>
                       </div>
                     </div>
                     <div className='px-6 pb-6 space-y-4'>
                       <div className='space-y-3'>
-                        {order.Items.map(
-                          (item: {
-                            Product: {
-                              ProductID: string;
-                              Image: string;
-                              ProductName: string;
-                              Price: number;
-                            };
-                            Quantity: number;
-                          }) => (
+                        {order.Items.map((item: CartItem) => (
                             <div key={item.Product.ProductID} className='flex gap-3'>
                               <div className='w-16 h-16 rounded-md overflow-hidden bg-gray-100'>
                                 <img
@@ -253,51 +284,30 @@ export default function ProfilePage() {
                                 </p>
                               </div>
                             </div>
-                          ),
-                        )}
+                        ))}
                       </div>
 
                       <div className='h-px bg-gray-200' />
 
                       <div className='space-y-2'>
-                        <div className='flex justify-between text-sm'>
-                          <span className='text-gray-600'>Tạm tính</span>
-                          <span>
-                            {(order.TotalAmount - order.ShippingFee).toLocaleString('vi-VN')}₫
-                          </span>
-                        </div>
-                        <div className='flex justify-between text-sm'>
-                          <span className='text-gray-600'>Phí vận chuyển</span>
-                          <span>{order.ShippingFee.toLocaleString('vi-VN')}₫</span>
-                        </div>
-                        <div className='h-px bg-gray-200' />
                         <div className='flex justify-between font-semibold'>
                           <span>Tổng cộng</span>
                           <span className='text-pink-700'>
-                            {order.TotalAmount.toLocaleString('vi-VN')}₫
+                            {Number((order as any).TotalAmount || 0).toLocaleString('vi-VN')}₫
                           </span>
                         </div>
                       </div>
 
                       <div className='bg-gray-50 rounded-lg p-4 space-y-2 text-sm'>
-                        <p className='font-medium'>Thông tin giao hàng</p>
+                        <p className='font-medium'>Địa chỉ giao hàng</p>
                         <p className='text-gray-600'>
-                          <strong>Người nhận:</strong> {order.ShippingAddress.FullName}
-                        </p>
-                        <p className='text-gray-600'>
-                          <strong>SĐT:</strong> {order.ShippingAddress.Phone}
-                        </p>
-                        <p className='text-gray-600'>
-                          <strong>Địa chỉ:</strong> {order.ShippingAddress.Address}
-                        </p>
-                        <p className='text-gray-600'>
-                          <strong>Thanh toán:</strong>{' '}
-                          {order.PaymentMethod === 'cod' ? 'COD' : 'Chuyển khoản'}
+                          {(order as any).ShippingAddress}
                         </p>
                       </div>
                     </div>
                   </div>
-                ))
+                ))}
+                </>
               ) : (
                 <div className='border rounded-lg bg-white'>
                   <div className='py-12 text-center px-6'>
@@ -309,6 +319,41 @@ export default function ProfilePage() {
                       Bắt đầu mua sắm
                     </a>
                   </div>
+                </div>
+              )}
+
+              {/* Pagination */}
+              {!ordersLoading && !ordersError && orders.length > pageSize && (
+                <div className='mt-2 flex justify-center gap-2'>
+                  <button
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                    className='px-3 h-9 border rounded-md bg-white disabled:opacity-50'
+                  >
+                    Trước
+                  </button>
+                  {Array.from({ length: Math.ceil(orders.length / pageSize) }, (_, i) => i + 1).map(
+                    (page) => (
+                      <button
+                        key={page}
+                        onClick={() => setCurrentPage(page)}
+                        className={`px-3 h-9 border rounded-md ${
+                          currentPage === page ? 'bg-gray-900 text-white' : 'bg-white'
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    ),
+                  )}
+                  <button
+                    onClick={() =>
+                      setCurrentPage((p) => Math.min(Math.ceil(orders.length / pageSize), p + 1))
+                    }
+                    disabled={currentPage === Math.ceil(orders.length / pageSize)}
+                    className='px-3 h-9 border rounded-md bg-white disabled:opacity-50'
+                  >
+                    Sau
+                  </button>
                 </div>
               )}
             </div>

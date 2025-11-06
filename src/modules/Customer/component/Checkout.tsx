@@ -87,7 +87,7 @@ export default function CheckoutPage() {
 
       // 2️⃣ Tạo thanh toán
       const paymentPayload: CreatePaymentPayload = {
-        OrderID: order._id,
+        OrderID: (order as any)._id || (order as any).id,
         PaymentMethod: paymentMethod === 'cod' ? 'COD' : 'Bank Transfer',
         Amount: order.TotalAmount,
       };

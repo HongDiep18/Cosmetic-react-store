@@ -140,8 +140,9 @@ export async function getProductById(id: string): Promise<Product> {
 
 export async function updateProductStock(productId: string, newStock: number) {
   try {
-    const res = await apiClient.put(`/api/products/${productId}/stock`, {
-      quantity: newStock,
+    // Backend không có endpoint /stock riêng, dùng PATCH cập nhật trường Stock
+    const res = await apiClient.patch(`/api/products/${productId}`, {
+      Stock: newStock,
     });
     console.log(`✅ Updated stock for ${productId}: ${newStock}`);
     return res.data;

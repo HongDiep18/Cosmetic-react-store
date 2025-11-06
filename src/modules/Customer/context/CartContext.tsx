@@ -1,4 +1,6 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, ReactNode, useRef } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { useAuth } from '~/modules/Auth/hooks/useAuth';
 import type { CartItem, Product } from '~/types/product';
 import { message } from 'antd';
 
@@ -17,6 +19,9 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 const CART_STORAGE_KEY = 'cosmetic_cart';
 
 export function CartProvider({ children }: { children: ReactNode }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { token } = useAuth();
   const [cartItems, setCartItems] = useState<CartItem[]>(() => {
     // Load từ localStorage khi component mount
     try {
@@ -39,32 +44,53 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [cartItems]);
 
-  const addToCart = (product: Product, quantity = 1) => {
-    setCartItems((prevItems) => {
-      // Kiểm tra xem sản phẩm đã có trong giỏ hàng chưa
-      const existingItem = prevItems.find((item) => item.Product.ProductID === product.ProductID);
+  // Xóa giỏ hàng khi người dùng đăng xuất (transition: có token -> không có token)
+  const prevTokenRef = useRef<string | null>(token);
+  useEffect(() => {
+    const prev = prevTokenRef.current;
+    if (prev && !token) {
+      setCartItems([]);
+      try {
+        localStorage.removeItem(CART_STORAGE_KEY);
+      } catch {}
+      message.open({ type: 'success', content: 'Đã xóa giỏ hàng sau khi đăng xuất', key: 'cart-cleared' });
+    }
+    prevTokenRef.current = token;
+  }, [token]);
 
-      if (existingItem) {
-        // Nếu đã có, tăng số lượng
-        const newQuantity = existingItem.Quantity + quantity;
-        if (newQuantity > product.Stock) {
-          message.warning(`Số lượng vượt quá tồn kho. Còn ${product.Stock} sản phẩm.`);
-          return prevItems;
-        }
-        message.success(`Đã cập nhật số lượng sản phẩm trong giỏ hàng`);
-        return prevItems.map((item) =>
-          item.Product.ProductID === product.ProductID ? { ...item, Quantity: newQuantity } : item,
-        );
-      } else {
-        if (quantity > product.Stock) {
-          message.warning(`Số lượng vượt quá tồn kho. Còn ${product.Stock} sản phẩm.`);
-          return prevItems;
-        }
-        // Nếu chưa có, thêm mới
-        message.success('Đã thêm sản phẩm vào giỏ hàng!');
-        return [...prevItems, { Product: product, Quantity: quantity }];
+  const addToCart = (product: Product, quantity = 1) => {
+    if (!token) {
+      message.open({ type: 'info', content: 'Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng', key: 'auth-required' });
+      navigate('/auth', { replace: false, state: { from: location } });
+      return;
+    }
+
+    // Tránh side-effect trong hàm cập nhật state (StrictMode có thể gọi 2 lần trong dev)
+    const existingItem = cartItems.find((item) => item.Product.ProductID === product.ProductID);
+
+    if (existingItem) {
+      const newQuantity = existingItem.Quantity + quantity;
+      if (newQuantity > product.Stock) {
+        message.open({ type: 'warning', content: `Số lượng vượt quá tồn kho. Còn ${product.Stock} sản phẩm.`, key: 'cart-warning' });
+        return;
       }
-    });
+
+      setCartItems((prevItems) =>
+        prevItems.map((item) =>
+          item.Product.ProductID === product.ProductID ? { ...item, Quantity: newQuantity } : item,
+        ),
+      );
+      message.open({ type: 'success', content: 'Đã cập nhật số lượng sản phẩm trong giỏ hàng', key: 'cart-success' });
+      return;
+    }
+
+    if (quantity > product.Stock) {
+      message.open({ type: 'warning', content: `Số lượng vượt quá tồn kho. Còn ${product.Stock} sản phẩm.`, key: 'cart-warning' });
+      return;
+    }
+
+    setCartItems((prevItems) => [...prevItems, { Product: product, Quantity: quantity }]);
+    message.open({ type: 'success', content: 'Đã thêm sản phẩm vào giỏ hàng!', key: 'cart-success' });
   };
 
   const removeFromCart = (productId: string) => {
