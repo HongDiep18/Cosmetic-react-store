@@ -1,30 +1,64 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Input from '../shared/Input';
 import Button from '../shared/Button';
 import Table from '../shared/Table';
 
-import { adminOrders } from '~/data/mockData';
 import type { AdminOrder } from '~/types/admin';
 
 export default function OrdersPage() {
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState('date');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const orders: AdminOrder[] = adminOrders;
+  // ================== GỌI API ==================
+  useEffect(() => {
+    const fetchOrders = async () => {
+      try {
+        setLoading(true);
+        const response = await fetch('http://127.0.0.1:8000/api/orders/order-summary');
+        if (!response.ok) {
+          throw new Error('Không thể tải dữ liệu đơn hàng');
+        }
+        const data = await response.json();
 
+        const mapped = data.orders.map((item: any) => ({
+          id: item._id,
+          customer: item.ShippingAddress || 'Không có địa chỉ',
+          date: new Date(item.OrderDate).toLocaleDateString('vi-VN'),
+          amount: `${item.TotalAmount.toLocaleString('vi-VN')}₫`,
+          items: item.TotalQuantity,
+          orderStatus: item.Status || 'Chờ xử lý',
+        }));
+
+        setOrders(mapped);
+      } catch (err: any) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchOrders();
+  }, []);
+
+  // ================== TÍNH TOÁN THỐNG KÊ ==================
   const stats = {
     total: orders.length,
-    pending: orders.filter((o) => o.orderStatus === 'Chờ xử lý').length,
-    processing: orders.filter((o) => o.orderStatus === 'Đang xử lý').length,
-    shipped: orders.filter((o) => o.orderStatus === 'Đang giao').length,
-    delivered: orders.filter((o) => o.orderStatus === 'Đã giao').length,
+    pending: orders.filter((o) => o.orderStatus === 'Pending').length,
+    processing: orders.filter((o) => o.orderStatus === 'Processing').length,
+    shipped: orders.filter((o) => o.orderStatus === 'Shipped').length,
+    delivered: orders.filter((o) => o.orderStatus === 'Delivered').length,
+    cancelled: orders.filter((o) => o.orderStatus === 'Cancelled').length,
     totalRevenue: orders.reduce(
-      (sum, o) => sum + Number.parseInt(o.amount.replace(/[₫,.]/g, '')),
-      0,
+      (sum, o) => sum + (Number.parseInt(o.amount.replace(/[₫,.]/g, '')) || 0),
+      0
     ),
   };
 
+  // ================== LỌC VÀ SẮP XẾP ==================
   const filteredOrders = orders
     .filter((order) => {
       const matchesSearch =
@@ -34,7 +68,8 @@ export default function OrdersPage() {
       return matchesSearch && matchesStatus;
     })
     .sort((a, b) => {
-      if (sortBy === 'date') return new Date(b.date).getTime() - new Date(a.date).getTime();
+      if (sortBy === 'date')
+        return new Date(b.date).getTime() - new Date(a.date).getTime();
       if (sortBy === 'amount')
         return (
           Number.parseInt(b.amount.replace(/[₫,.]/g, '')) -
@@ -43,6 +78,7 @@ export default function OrdersPage() {
       return 0;
     });
 
+  // ================== CẤU HÌNH BẢNG ==================
   const columns = [
     { key: 'id', label: 'Mã đơn hàng' },
     { key: 'customer', label: 'Khách hàng' },
@@ -50,8 +86,16 @@ export default function OrdersPage() {
     { key: 'amount', label: 'Tổng tiền' },
     { key: 'items', label: 'Số sản phẩm' },
     { key: 'orderStatus', label: 'Trạng thái đơn' },
-    { key: 'paymentStatus', label: 'Trạng thái thanh toán' },
   ];
+
+  // ================== HIỂN THỊ ==================
+  if (loading) {
+    return <div className="p-8 text-center text-lg text-foreground">Đang tải dữ liệu...</div>;
+  }
+
+  if (error) {
+    return <div className="p-8 text-center text-red-500">Lỗi: {error}</div>;
+  }
 
   return (
     <div className='p-8 space-y-6'>
@@ -60,7 +104,8 @@ export default function OrdersPage() {
         <p className='text-foreground-muted mt-2'>Quản lý và theo dõi tất cả các đơn hàng</p>
       </div>
 
-      <div className='grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4'>
+      {/* ========== THỐNG KÊ ========== */}
+      <div className='grid grid-cols-1 md:grid-cols-3 lg:grid-cols-7 gap-4'>
         <div className='bg-surface border border-border rounded-lg p-4'>
           <p className='text-foreground-muted text-sm'>Tổng đơn hàng</p>
           <p className='text-2xl font-bold text-foreground mt-2'>{stats.total}</p>
@@ -82,6 +127,10 @@ export default function OrdersPage() {
           <p className='text-2xl font-bold text-success mt-2'>{stats.delivered}</p>
         </div>
         <div className='bg-surface border border-border rounded-lg p-4'>
+          <p className='text-foreground-muted text-sm'>Đã hủy</p>
+          <p className='text-2xl font-bold text-error mt-2'>{stats.cancelled}</p>
+        </div>
+        <div className='bg-surface border border-border rounded-lg p-4'>
           <p className='text-foreground-muted text-sm'>Doanh thu</p>
           <p className='text-2xl font-bold text-foreground mt-2'>
             ₫{(stats.totalRevenue / 1000000).toFixed(1)}M
@@ -89,7 +138,7 @@ export default function OrdersPage() {
         </div>
       </div>
 
-      {/* Filters */}
+      {/* ========== BỘ LỌC ========== */}
       <div className='bg-surface border border-border rounded-lg p-6 space-y-4'>
         <div className='grid grid-cols-1 md:grid-cols-4 gap-4'>
           <Input
@@ -98,19 +147,18 @@ export default function OrdersPage() {
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
           />
           <select
-            aria-label='tạm'
             value={statusFilter}
-            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value)}
+            onChange={(e) => setStatusFilter(e.target.value)}
             className='px-4 py-2 bg-surface-light border border-border rounded text-foreground focus:outline-none focus:border-primary'
           >
             <option value='all'>Tất cả trạng thái</option>
-            <option value='Chờ xử lý'>Chờ xử lý</option>
-            <option value='Đang xử lý'>Đang xử lý</option>
-            <option value='Đang giao'>Đang giao</option>
-            <option value='Đã giao'>Đã giao</option>
+            <option value='Pending'>Pending</option>
+            <option value='Processing'>Processing</option>
+            <option value='Shipped'>Shipped</option>
+            <option value='Delivered'>Delivered</option>
+            <option value='Cancelled'>Cancelled</option>
           </select>
           <select
-            aria-label='tạm'
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
             className='px-4 py-2 bg-surface-light border border-border rounded text-foreground focus:outline-none focus:border-primary'
@@ -122,7 +170,7 @@ export default function OrdersPage() {
         </div>
       </div>
 
-      {/* Table */}
+      {/* ========== BẢNG ========== */}
       <Table columns={columns} data={filteredOrders} />
     </div>
   );
