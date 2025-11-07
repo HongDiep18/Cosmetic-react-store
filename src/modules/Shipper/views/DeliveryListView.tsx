@@ -9,6 +9,8 @@ export default function DeliveryListView() {
   const [activeStatus, setActiveStatus] = useState<DeliveryStatus>(DeliveryStatus.PENDING);
 
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
+  // Keep a separate map from shipment id -> OrderID to avoid typing Delivery with orderId
+  const [idToOrderId, setIdToOrderId] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,6 +49,7 @@ export default function DeliveryListView() {
       const shipments = await getDeliveries();
 
       // Convert API response format to our Delivery type
+      const orderMap: Record<string, string> = {};
       const normalized: Delivery[] = shipments.map((it: any) => {
         // API response format:
         // {
@@ -61,6 +64,11 @@ export default function DeliveryListView() {
         const shipmentId = it.ShipmentID || it.TrackingNumber || it.OrderID || it.id;
         const trackingNumber = it.TrackingNumber || it.trackingNumber || shipmentId;
         const statusFromApi = it.Status || it.ShipmentStatus || it.status || it.OrderStatus || '';
+
+        // Record mapping for later order status updates
+        if (shipmentId && it.OrderID) {
+          orderMap[String(shipmentId)] = String(it.OrderID);
+        }
 
         return {
           id: String(shipmentId), // Use ShipmentID for API calls
@@ -79,6 +87,7 @@ export default function DeliveryListView() {
         } as Delivery;
       });
 
+      setIdToOrderId(orderMap);
       setDeliveries(normalized);
     } catch (err: any) {
       console.error('Failed loading deliveries from API', err);
@@ -96,19 +105,58 @@ export default function DeliveryListView() {
     setSelectedDeliveryId(id);
   };
 
-  const handleMarkFailed = async (id: string) => {
+  const handleUpdateStatus = async (id: string, newStatus: DeliveryStatus) => {
     try {
-      const { updateDeliveryStatus } = await import('../api/shipper.api');
-      await updateDeliveryStatus(id, DeliveryStatus.FAILED);
-      // refresh current tab
-      await loadDeliveries(activeStatus);
-    } catch (err: any) {
-      console.error('Failed to update status on backend, fallback to local update', err);
-      setDeliveries((prev) =>
-        prev.map((d) => (d.id === id ? { ...d, status: DeliveryStatus.FAILED } : d)),
+      setError(null);
+      const { getDeliveryById, updateOrderStatus, mapDeliveryToOrderStatusString } = await import(
+        '../api/shipper.api'
       );
+
+      // Prefer using cached OrderID from map; fallback to detail API
+      let orderId: string | undefined = idToOrderId[id];
+      if (!orderId) {
+        const detail: any = await getDeliveryById(id);
+        orderId = detail?.OrderID;
+        if (orderId) {
+          setIdToOrderId((prev) => ({ ...prev, [id]: orderId as string }));
+        }
+      }
+      if (orderId) {
+        const orderStatus = mapDeliveryToOrderStatusString(newStatus);
+        // Ensure order update succeeds before UI transition
+        const updated = await updateOrderStatus(orderId, orderStatus);
+        const updatedStatus = String(updated?.Status || '').toLowerCase();
+        const expected = String(orderStatus).toLowerCase();
+        if (!updated || updatedStatus !== expected) {
+          console.warn('Order status update mismatch', { updated });
+          setError('Cập nhật đơn hàng không khớp trạng thái mong đợi. Vui lòng thử lại.');
+          return;
+        }
+      } else {
+        console.warn('Could not update order status: missing OrderID for shipment', id);
+        setError('Không tìm thấy OrderID để cập nhật trạng thái đơn hàng.');
+        return;
+      }
+
+      // Optimistic UI update
+      setDeliveries((prev) => prev.map((d) => (d.id === id ? { ...d, status: newStatus } : d)));
+
+      // Switch to the tab matching the new status for better UX
+      setActiveStatus(newStatus);
+
+      // Refresh data from backend
+      await loadDeliveries(newStatus);
+    } catch (err: any) {
+      const backendDetail = err?.response?.data?.detail || err?.message || String(err);
+      console.error('Failed to update order status', backendDetail);
+      setError('Không thể cập nhật trạng thái đơn hàng: ' + backendDetail);
     }
   };
+
+  // Convenience wrappers (currently unused where inline handlers are used)
+  // const handleMarkAsPickedUp = (id: string) => handleUpdateStatus(id, DeliveryStatus.IN_TRANSIT);
+  // const handleMarkAsDelivered = (id: string) => handleUpdateStatus(id, DeliveryStatus.DELIVERED);
+  // const handleMarkFailed = (id: string) => handleUpdateStatus(id, DeliveryStatus.FAILED);
 
   return (
     <div className='min-h-screen bg-gray-50'>
@@ -176,11 +224,14 @@ export default function DeliveryListView() {
 
                   {delivery.status === DeliveryStatus.PENDING && (
                     <>
-                      <button className='px-4 py-2 text-sm text-white bg-pink-600 hover:bg-pink-700 rounded-md'>
+                      <button
+                        onClick={() => handleUpdateStatus(delivery.id, DeliveryStatus.IN_TRANSIT)}
+                        className='px-4 py-2 text-sm text-white bg-pink-600 hover:bg-pink-700 rounded-md'
+                      >
                         Đã lấy hàng
                       </button>
                       <button
-                        onClick={() => handleMarkFailed(delivery.id)}
+                        onClick={() => handleUpdateStatus(delivery.id, DeliveryStatus.FAILED)}
                         className='px-4 py-2 text-sm text-white bg-red-600 hover:bg-red-700 rounded-md'
                       >
                         Thất bại
@@ -189,12 +240,20 @@ export default function DeliveryListView() {
                   )}
 
                   {delivery.status === DeliveryStatus.IN_TRANSIT && (
-                    <button
-                      onClick={() => handleMarkFailed(delivery.id)}
-                      className='px-4 py-2 text-sm text-white bg-red-600 hover:bg-red-700 rounded-md'
-                    >
-                      Thất bại
-                    </button>
+                    <>
+                      <button
+                        onClick={() => handleUpdateStatus(delivery.id, DeliveryStatus.DELIVERED)}
+                        className='px-4 py-2 text-sm text-white bg-green-600 hover:bg-green-700 rounded-md'
+                      >
+                        Đã giao hàng
+                      </button>
+                      <button
+                        onClick={() => handleUpdateStatus(delivery.id, DeliveryStatus.FAILED)}
+                        className='px-4 py-2 text-sm text-white bg-red-600 hover:bg-red-700 rounded-md'
+                      >
+                        Thất bại
+                      </button>
+                    </>
                   )}
                 </div>
               </div>

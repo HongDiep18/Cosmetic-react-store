@@ -10,7 +10,7 @@ export default function Sidebar() {
     { to: '/admin/products', label: 'Quản lý Sản phẩm', icon: '💄' },
     { to: '/admin/shipments', label: 'Quản lý Giao hàng', icon: '🚚' },
     { to: '/admin/accounts', label: 'Quản lý Tài khoản', icon: '👥' },
-    { to: '/admin/reviews', label: 'Quản lý Đánh giá', icon: '⭐' },
+    // { to: '/admin/reviews', label: 'Quản lý Đánh giá', icon: '⭐' },
     { to: '/admin/reports', label: 'Báo cáo & Thống kê', icon: '📈' },
   ];
 
