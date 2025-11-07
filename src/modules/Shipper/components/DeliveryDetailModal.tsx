@@ -124,10 +124,12 @@ export default function DeliveryDetailModal({ _deliveryId, onClose }: DeliveryDe
                 <p className='text-sm text-gray-500'>Mã vận đơn</p>
                 <p className='font-medium'>{shipment.TrackingNumber}</p>
               </div>
-              <div>
+
+              {/* xử lý status */}
+              {/* <div>
                 <p className='text-sm text-gray-500'>Trạng thái</p>
                 <p className='font-medium'>{shipment.ShipmentStatus}</p>
-              </div>
+              </div> */}
             </section>
 
             {shipment.Notes && (
