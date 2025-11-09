@@ -728,7 +728,7 @@ export default function AdminProductsPage() {
             <option value='Sắp hết'>Sắp hết</option>
             <option value='Hết hàng'>Hết hàng</option>
           </select>
-          <Button variant='primary'>Tìm kiếm</Button>
+          {/* <Button variant='primary'>Tìm kiếm</Button> */}
         </div>
       </div>
 

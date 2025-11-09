@@ -95,7 +95,7 @@ export default function ReviewsPage() {
             <option value='2'>2 sao</option>
             <option value='1'>1 sao</option>
           </select>
-          <Button variant='primary'>Tìm kiếm</Button>
+          {/* <Button variant='primary'>Tìm kiếm</Button> */}
         </div>
       </div>
 

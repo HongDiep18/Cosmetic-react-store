@@ -54,7 +54,7 @@ export default function OrdersPage() {
     cancelled: orders.filter((o) => o.orderStatus === 'Cancelled').length,
     totalRevenue: orders.reduce(
       (sum, o) => sum + (Number.parseInt(o.amount.replace(/[₫,.]/g, '')) || 0),
-      0
+      0,
     ),
   };
 
@@ -68,8 +68,7 @@ export default function OrdersPage() {
       return matchesSearch && matchesStatus;
     })
     .sort((a, b) => {
-      if (sortBy === 'date')
-        return new Date(b.date).getTime() - new Date(a.date).getTime();
+      if (sortBy === 'date') return new Date(b.date).getTime() - new Date(a.date).getTime();
       if (sortBy === 'amount')
         return (
           Number.parseInt(b.amount.replace(/[₫,.]/g, '')) -
@@ -90,11 +89,11 @@ export default function OrdersPage() {
 
   // ================== HIỂN THỊ ==================
   if (loading) {
-    return <div className="p-8 text-center text-lg text-foreground">Đang tải dữ liệu...</div>;
+    return <div className='p-8 text-center text-lg text-foreground'>Đang tải dữ liệu...</div>;
   }
 
   if (error) {
-    return <div className="p-8 text-center text-red-500">Lỗi: {error}</div>;
+    return <div className='p-8 text-center text-red-500'>Lỗi: {error}</div>;
   }
 
   return (
@@ -166,7 +165,7 @@ export default function OrdersPage() {
             <option value='date'>Sắp xếp theo ngày</option>
             <option value='amount'>Sắp xếp theo tiền</option>
           </select>
-          <Button variant='primary'>Tìm kiếm</Button>
+          {/* <Button variant='primary'>Tìm kiếm</Button> */}
         </div>
       </div>
 

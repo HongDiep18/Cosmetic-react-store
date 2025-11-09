@@ -10,12 +10,21 @@ interface TableProps<T extends Record<string, unknown>> {
   columns: Column<T>[];
   data: T[];
   showActions?: boolean; // 👉 cho phép bật/tắt cột hành động
+
+  //******* PHẦN SHIPMENT VIEW ĐỪNG XÓA *******************************************************
+  onView?: (row: T) => void;
+  onEdit?: (row: T) => void;
+  onDelete?: (row: T) => void;
 }
 
 export default function Table<T extends Record<string, unknown>>({
   columns,
   data,
   showActions = true,
+
+  //******* PHẦN SHIPMENT VIEW ĐỪNG XÓA *******************************************************
+  onView,
+  onEdit,
 }: TableProps<T>) {
   // ============================
   // 🎨 Màu trạng thái
@@ -114,10 +123,18 @@ export default function Table<T extends Record<string, unknown>>({
                         (row.actions as ReactNode)
                       ) : (
                         <>
-                          <button className='text-primary hover:text-primary-light transition-colors'>
+                          <button
+                            type='button'
+                            onClick={() => onView?.(row as T)}
+                            className='text-primary hover:text-primary-light transition-colors'
+                          >
                             Xem
                           </button>
-                          <button className='text-primary hover:text-primary-light transition-colors'>
+                          <button
+                            type='button'
+                            onClick={() => onEdit?.(row as T)}
+                            className='text-primary hover:text-primary-light transition-colors'
+                          >
                             Sửa
                           </button>
                         </>
