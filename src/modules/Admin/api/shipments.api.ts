@@ -25,6 +25,7 @@ export interface ShipmentUpdate {
   ShipmentDate?: string;
   EstimatedDeliveryDate?: string;
   ActualDeliveryDate?: string;
+  ShipperID?: string;
 }
 
 export interface ShipmentOut {
@@ -184,4 +185,16 @@ export const updateShipment = async (id: string, data: ShipmentUpdate): Promise<
 // Delete a shipment
 export const deleteShipment = async (id: string): Promise<void> => {
   await axiosInstance.delete(`/api/shipments/${id}`);
+};
+
+// Get orders ready for shipment
+export const getOrdersReadyForShipment = async (): Promise<OrderOut[]> => {
+  try {
+    const response = await axiosInstance.get('http://localhost:8000/api/orders/ready-for-shipment');
+    console.debug('[shipments.api] GET orders ready for shipment:', response.data);
+    return response.data;
+  } catch (err) {
+    console.error('[shipments.api] Failed to get orders ready for shipment:', err);
+    throw err;
+  }
 };
