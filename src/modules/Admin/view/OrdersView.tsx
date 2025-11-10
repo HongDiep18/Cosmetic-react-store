@@ -1,41 +1,33 @@
 import { useEffect, useState } from 'react';
+
 import Input from '../shared/Input';
 import Button from '../shared/Button';
 import Table from '../shared/Table';
 
-import type { AdminOrder } from '~/types/admin';
+// import { adminOrders } from '~/data/mockData';
+// import type { AdminOrder } from '~/types/admin';
+import { apiGetOrderList, OrderResponse } from '~/modules/Admin/api/order.api';
 
 export default function OrdersPage() {
-  const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState('date');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
 
-  // ================== GỌI API ==================
+  const [orders, setOrders] = useState<OrderResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5;
+
   useEffect(() => {
     const fetchOrders = async () => {
       try {
-        setLoading(true);
-        const response = await fetch('http://127.0.0.1:8000/api/orders/order-summary');
-        if (!response.ok) {
-          throw new Error('Không thể tải dữ liệu đơn hàng');
-        }
-        const data = await response.json();
-
-        const mapped = data.orders.map((item: any) => ({
-          id: item._id,
-          customer: item.ShippingAddress || 'Không có địa chỉ',
-          date: new Date(item.OrderDate).toLocaleDateString('vi-VN'),
-          amount: `${item.TotalAmount.toLocaleString('vi-VN')}₫`,
-          items: item.TotalQuantity,
-          orderStatus: item.Status || 'Chờ xử lý',
-        }));
-
-        setOrders(mapped);
+        const data = await apiGetOrderList();
+        setOrders(data);
       } catch (err: any) {
-        setError(err.message);
+        console.error('Lỗi tải đơn hàng:', err);
+        setError('Không thể tải danh sách đơn hàng');
       } finally {
         setLoading(false);
       }
@@ -44,57 +36,50 @@ export default function OrdersPage() {
     fetchOrders();
   }, []);
 
-  // ================== TÍNH TOÁN THỐNG KÊ ==================
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, statusFilter]);
   const stats = {
     total: orders.length,
-    pending: orders.filter((o) => o.orderStatus === 'Pending').length,
-    processing: orders.filter((o) => o.orderStatus === 'Processing').length,
-    shipped: orders.filter((o) => o.orderStatus === 'Shipped').length,
-    delivered: orders.filter((o) => o.orderStatus === 'Delivered').length,
-    cancelled: orders.filter((o) => o.orderStatus === 'Cancelled').length,
-    totalRevenue: orders.reduce(
-      (sum, o) => sum + (Number.parseInt(o.amount.replace(/[₫,.]/g, '')) || 0),
-      0,
-    ),
+    pending: orders.filter((o) => o.Status === 'Pending').length,
+    processing: orders.filter((o) => o.Status === 'Processing').length,
+    shipped: orders.filter((o) => o.Status === 'Shipped').length,
+    delivered: orders.filter((o) => o.Status === 'Delivered').length,
+    totalRevenue: orders.reduce((sum, o) => sum + (o.TotalAmount || 0), 0),
   };
 
-  // ================== LỌC VÀ SẮP XẾP ==================
-  const filteredOrders = orders
-    .filter((order) => {
-      const matchesSearch =
-        order.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        order.customer.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchesStatus = statusFilter === 'all' || order.orderStatus === statusFilter;
-      return matchesSearch && matchesStatus;
-    })
-    .sort((a, b) => {
-      if (sortBy === 'date') return new Date(b.date).getTime() - new Date(a.date).getTime();
-      if (sortBy === 'amount')
-        return (
-          Number.parseInt(b.amount.replace(/[₫,.]/g, '')) -
-          Number.parseInt(a.amount.replace(/[₫,.]/g, ''))
-        );
-      return 0;
-    });
+  const filteredOrders = orders.filter((order) => {
+    const matchesSearch =
+      order.OrderID?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      order.UserID?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesStatus = statusFilter === 'all' || order.Status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
 
-  // ================== CẤU HÌNH BẢNG ==================
+  const paginateData = <T,>(data: T[]) => {
+    const start = (currentPage - 1) * itemsPerPage;
+    const end = start + itemsPerPage;
+    return data.slice(start, end);
+  };
+
+  const totalPages = Math.ceil(filteredOrders.length / itemsPerPage);
+
+  useEffect(() => {
+    const tableElement = document.querySelector('table');
+    if (tableElement) {
+      tableElement.scrollIntoView({ behavior: 'instant', block: 'start' });
+    }
+  }, [currentPage]);
+
   const columns = [
-    { key: 'id', label: 'Mã đơn hàng' },
-    { key: 'customer', label: 'Khách hàng' },
-    { key: 'date', label: 'Ngày đặt' },
-    { key: 'amount', label: 'Tổng tiền' },
-    { key: 'items', label: 'Số sản phẩm' },
-    { key: 'orderStatus', label: 'Trạng thái đơn' },
+    { key: '_id', label: 'Mã đơn hàng' },
+    { key: 'UserID', label: 'Khách hàng' },
+    { key: 'OrderDate', label: 'Ngày đặt' },
+    { key: 'TotalAmount', label: 'Tổng tiền' },
+    { key: 'CountItem', label: 'Số sản phẩm' },
+    { key: 'Status', label: 'Trạng thái đơn' },
+    { key: 'PaymentMethod', label: 'Phương thức thanh toán' },
   ];
-
-  // ================== HIỂN THỊ ==================
-  if (loading) {
-    return <div className='p-8 text-center text-lg text-foreground'>Đang tải dữ liệu...</div>;
-  }
-
-  if (error) {
-    return <div className='p-8 text-center text-red-500'>Lỗi: {error}</div>;
-  }
 
   return (
     <div className='p-8 space-y-6'>
@@ -103,8 +88,7 @@ export default function OrdersPage() {
         <p className='text-foreground-muted mt-2'>Quản lý và theo dõi tất cả các đơn hàng</p>
       </div>
 
-      {/* ========== THỐNG KÊ ========== */}
-      <div className='grid grid-cols-1 md:grid-cols-3 lg:grid-cols-7 gap-4'>
+      <div className='grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4'>
         <div className='bg-surface border border-border rounded-lg p-4'>
           <p className='text-foreground-muted text-sm'>Tổng đơn hàng</p>
           <p className='text-2xl font-bold text-foreground mt-2'>{stats.total}</p>
@@ -126,10 +110,6 @@ export default function OrdersPage() {
           <p className='text-2xl font-bold text-success mt-2'>{stats.delivered}</p>
         </div>
         <div className='bg-surface border border-border rounded-lg p-4'>
-          <p className='text-foreground-muted text-sm'>Đã hủy</p>
-          <p className='text-2xl font-bold text-error mt-2'>{stats.cancelled}</p>
-        </div>
-        <div className='bg-surface border border-border rounded-lg p-4'>
           <p className='text-foreground-muted text-sm'>Doanh thu</p>
           <p className='text-2xl font-bold text-foreground mt-2'>
             ₫{(stats.totalRevenue / 1000000).toFixed(1)}M
@@ -137,7 +117,7 @@ export default function OrdersPage() {
         </div>
       </div>
 
-      {/* ========== BỘ LỌC ========== */}
+      {/* Filters */}
       <div className='bg-surface border border-border rounded-lg p-6 space-y-4'>
         <div className='grid grid-cols-1 md:grid-cols-4 gap-4'>
           <Input
@@ -146,18 +126,20 @@ export default function OrdersPage() {
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
           />
           <select
+            aria-label='tạm'
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value)}
             className='px-4 py-2 bg-surface-light border border-border rounded text-foreground focus:outline-none focus:border-primary'
           >
             <option value='all'>Tất cả trạng thái</option>
-            <option value='Pending'>Pending</option>
-            <option value='Processing'>Processing</option>
-            <option value='Shipped'>Shipped</option>
-            <option value='Delivered'>Delivered</option>
-            <option value='Cancelled'>Cancelled</option>
+            <option value='Pending'>Chờ xử lý</option>
+            <option value='Processing'>Đang xử lý</option>
+            <option value='Shipped'>Đang giao</option>
+            <option value='Delivered'>Đã giao</option>
+            <option value='Cancelled'>Bị Hủy</option>
           </select>
           <select
+            aria-label='tạm'
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
             className='px-4 py-2 bg-surface-light border border-border rounded text-foreground focus:outline-none focus:border-primary'
@@ -165,12 +147,48 @@ export default function OrdersPage() {
             <option value='date'>Sắp xếp theo ngày</option>
             <option value='amount'>Sắp xếp theo tiền</option>
           </select>
-          {/* <Button variant='primary'>Tìm kiếm</Button> */}
+          <Button variant='primary'>Tìm kiếm</Button>
         </div>
       </div>
 
-      {/* ========== BẢNG ========== */}
-      <Table columns={columns} data={filteredOrders} />
+      {loading && <p className='text-center text-foreground-muted'>Đang tải đơn hàng...</p>}
+      {error && <p className='text-center text-danger mt-2'>{error}</p>}
+
+      {/* BẢNG */}
+      <Table
+        columns={columns}
+        data={paginateData(
+          filteredOrders.map((order, index) => ({
+            index: (currentPage - 1) * itemsPerPage + index + 1,
+            ...order,
+            // OrderDate: new Date(order.OrderDate).toLocaleDateString('vi-VN'),
+            TotalAmount: `${order.TotalAmount?.toLocaleString('vi-VN')} đ`,
+          })),
+        )}
+      />
+
+      {/* PHÂN TRANG */}
+      <div className='flex justify-center items-center gap-4 mt-6'>
+        <button
+          className='px-4 py-2 bg-gray-200 rounded disabled:opacity-50'
+          onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+          disabled={currentPage === 1}
+        >
+          ← Trang trước
+        </button>
+
+        <span className='text-sm text-foreground-muted'>
+          Trang {currentPage} / {totalPages || 1}
+        </span>
+
+        <button
+          className='px-4 py-2 bg-gray-200 rounded disabled:opacity-50'
+          onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+          disabled={currentPage === totalPages || totalPages === 0}
+        >
+          Trang sau →
+        </button>
+      </div>
     </div>
   );
 }
