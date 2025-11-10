@@ -28,7 +28,7 @@ export type AccountResponse = {
 // -------------------
 
 /** Hàm tiện ích: tự động lấy token */
-function getAuthHeaders() {
+export function getAuthHeaders() {
   const token = localStorage.getItem('AccessToken') || localStorage.getItem('access_token');
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
