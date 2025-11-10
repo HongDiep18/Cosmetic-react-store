@@ -4,6 +4,14 @@ import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import { useState, useEffect, useRef } from 'react';
 import apiClient, { resolvedBaseURL } from '~/lib/axios';
 
+interface Brand {
+  id?: string;
+  _id?: string;
+  BrandName: string;
+  CreatedAt?: string;
+  UpdatedAt?: string;
+}
+
 // Chuẩn hóa URL ảnh về dạng tuyệt đối để luôn hiển thị được preview
 const toAbsoluteUrl = (src?: string): string | undefined => {
   if (!src) return undefined;
@@ -40,6 +48,7 @@ export default function ProductForm({
   const [previewImage, setPreviewImage] = useState<string>(); // Preview ảnh local trước khi upload
   const [selectedFile, setSelectedFile] = useState<File | null>(null); // File được chọn
   const [categories, setCategories] = useState<Category[]>([]);
+  const [brands, setBrands] = useState<Brand[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false); // Tránh double submit
   const fileInputRef = useRef<HTMLInputElement>(null); // Ref cho file input
 
@@ -48,7 +57,7 @@ export default function ProductForm({
     const fetchCategories = async () => {
       try {
         const response = await apiClient.get('/api/categories');
-        let categoryList: Category[] = [];
+        let categoryList: any[] = [];
         const data = response.data;
 
         if (Array.isArray(data)) {
@@ -65,7 +74,17 @@ export default function ProductForm({
           categoryList = [];
         }
 
-        setCategories(categoryList);
+        // Map từ API response (có thể có _id) sang Category format (cần CategoryID)
+        const mappedCategories: Category[] = categoryList
+          .filter((cat) => cat && (cat.CategoryID || cat._id) && cat.CategoryName)
+          .map((cat) => ({
+            CategoryID: String(cat.CategoryID || cat._id || ''),
+            CategoryName: String(cat.CategoryName || ''),
+            CreatedAt: cat.CreatedAt,
+            UpdatedAt: cat.UpdatedAt,
+          }));
+
+        setCategories(mappedCategories);
       } catch (error) {
         console.error('Error fetching categories from API:', error);
         message.error('Không thể tải danh sách danh mục từ API');
@@ -75,6 +94,46 @@ export default function ProductForm({
 
     if (open) {
       fetchCategories();
+    }
+  }, [open]);
+
+  // Fetch brands từ API
+  useEffect(() => {
+    const fetchBrands = async () => {
+      try {
+        const response = await apiClient.get('/api/brands');
+        let brandList: any[] = [];
+        const data = response.data;
+
+        if (Array.isArray(data)) {
+          brandList = data;
+        } else if (data?.data && Array.isArray(data.data)) {
+          brandList = data.data;
+        } else if (data?.items && Array.isArray(data.items)) {
+          brandList = data.items;
+        }
+
+        // Map từ API response (có thể có _id) sang Brand format
+        const mappedBrands: Brand[] = brandList
+          .filter((brand) => brand && (brand.id || brand._id) && brand.BrandName)
+          .map((brand) => ({
+            id: String(brand.id || brand._id || ''),
+            _id: String(brand._id || brand.id || ''),
+            BrandName: String(brand.BrandName || ''),
+            CreatedAt: brand.CreatedAt,
+            UpdatedAt: brand.UpdatedAt,
+          }));
+
+        setBrands(mappedBrands);
+      } catch (error) {
+        console.error('Error fetching brands from API:', error);
+        // Không hiển thị error message vì brands là optional
+        setBrands([]);
+      }
+    };
+
+    if (open) {
+      fetchBrands();
     }
   }, [open]);
 
@@ -112,39 +171,47 @@ export default function ProductForm({
   // Khởi tạo form values sau khi categories đã được load (chỉ khi sửa)
   useEffect(() => {
     if (open && categories.length > 0 && initialValues) {
+      // Filter categories hợp lệ trước
+      const validCategories = categories.filter(
+        (cat) => cat && cat.CategoryID != null && cat.CategoryID !== undefined && cat.CategoryName
+      );
+      
       // Set form values với CategoryID được convert sang string
       // Đảm bảo CategoryID match với value trong Select
       let categoryId: string | undefined = initialValues.CategoryID
         ? String(initialValues.CategoryID)
         : undefined;
-      if (categoryId) {
+      if (categoryId && validCategories.length > 0) {
         // Kiểm tra xem categoryId có tồn tại trong categories không
-        const categoryExists = categories.some((cat) => String(cat.CategoryID) === categoryId);
-        if (!categoryExists && categories.length > 0) {
+        const categoryExists = validCategories.some((cat) => String(cat.CategoryID) === categoryId);
+        if (!categoryExists) {
           console.warn('⚠️ CategoryID not found in categories:', categoryId);
           // Thử tìm theo case-insensitive hoặc partial match
-          const matchedCategory = categories.find(
+          const matchedCategory = validCategories.find(
             (cat) =>
               String(cat.CategoryID).toLowerCase() === categoryId!.toLowerCase() ||
               String(cat.CategoryID) === categoryId,
           );
           if (matchedCategory) {
             categoryId = String(matchedCategory.CategoryID);
+          } else {
+            categoryId = undefined; // Reset nếu không tìm thấy
           }
         }
       }
 
       const formValues: any = {
-        name: initialValues.name || '',
+        ProductName: initialValues.name || initialValues.ProductName || '',
         CategoryID: categoryId || undefined,
-        price: initialValues.price ? String(initialValues.price).replace(/[₫,]/g, '') : '',
-        quantity: initialValues.quantity ?? initialValues.stock ?? '',
-        description: initialValues.description || '',
+        Price: initialValues.price || initialValues.Price ? String(initialValues.price || initialValues.Price).replace(/[₫,]/g, '') : '',
+        Stock: initialValues.quantity ?? initialValues.stock ?? initialValues.Stock ?? '',
+        Description: initialValues.description || initialValues.Description || '',
+        Brand: initialValues.Brand || initialValues.brand || undefined,
       };
       console.log('🔵 Setting form values:', formValues);
       console.log(
         '🔵 Available categories:',
-        categories.map((c) => ({ id: c.CategoryID, name: c.CategoryName })),
+        validCategories.map((c) => ({ id: c.CategoryID, name: c.CategoryName })),
       );
       form.setFieldsValue(formValues);
     }
@@ -265,6 +332,7 @@ export default function ProductForm({
           message.destroy('uploading');
           message.error(uploadError?.response?.data?.error || 'Lỗi khi upload ảnh!');
           setLoading(false);
+          setIsSubmitting(false);
           return;
         }
       } else {
@@ -282,17 +350,17 @@ export default function ProductForm({
       // Submit thông tin sản phẩm với URL ảnh
       const submitData = {
         ...values,
-        image: finalImageUrl, // Đảm bảo image URL được truyền
-        status: values.status || initialValues?.status || 'Hoạt động',
-        quantity: (values as any).quantity ?? (values as any).stock ?? 0,
+        Image: finalImageUrl, // Đảm bảo image URL được truyền
+        Status: values.Status || initialValues?.status || 'Available',
         CategoryID: (values as any).CategoryID || initialValues?.CategoryID,
+        Brand: (values as any).Brand || initialValues?.Brand || undefined, // Brand là optional
       };
 
-      console.log('📤 Submitting data with image:', submitData.image);
+      console.log('📤 Submitting data with image:', submitData.Image);
       console.log('📤 Full submitData:', JSON.stringify(submitData, null, 2));
 
       // Đảm bảo image có giá trị trước khi submit
-      if (!submitData.image) {
+      if (!submitData.Image) {
         console.error('❌ CRITICAL: submitData.image is undefined!');
         message.error('Lỗi: Không có URL ảnh để lưu!');
         setLoading(false);
@@ -362,7 +430,7 @@ export default function ProductForm({
         }}
       >
         <Form.Item
-          name='name'
+          name='ProductName'
           label='Tên sản phẩm'
           rules={[{ required: true, message: 'Vui lòng nhập tên sản phẩm!' }]}
         >
@@ -375,14 +443,19 @@ export default function ProductForm({
         >
           <Select placeholder='Chọn danh mục'>
             {Array.isArray(categories) && categories.length > 0 ? (
-              categories.map((category) => (
-                <Select.Option
-                  key={String(category.CategoryID)}
-                  value={String(category.CategoryID)}
-                >
-                  {category.CategoryName}
-                </Select.Option>
-              ))
+              categories
+                .filter((category) => category && category.CategoryID != null && category.CategoryID !== undefined && category.CategoryName)
+                .map((category, index) => {
+                  const categoryId = String(category.CategoryID || `category-${index}`);
+                  return (
+                    <Select.Option
+                      key={categoryId}
+                      value={categoryId}
+                    >
+                      {category.CategoryName || `Category ${index + 1}`}
+                    </Select.Option>
+                  );
+                })
             ) : (
               <Select.Option value='' disabled>
                 Đang tải danh mục...
@@ -391,21 +464,47 @@ export default function ProductForm({
           </Select>
         </Form.Item>
         <Form.Item
-          name='price'
+          name='Brand'
+          label='Thương hiệu'
+        >
+          <Select placeholder='Chọn thương hiệu (tùy chọn)' allowClear>
+            {Array.isArray(brands) && brands.length > 0 ? (
+              brands
+                .filter((brand) => brand && brand.BrandName)
+                .map((brand, index) => {
+                  const brandId = String(brand.id || brand._id || `brand-${index}`);
+                  return (
+                    <Select.Option
+                      key={brandId}
+                      value={brand.BrandName}
+                    >
+                      {brand.BrandName}
+                    </Select.Option>
+                  );
+                })
+            ) : (
+              <Select.Option value='' disabled>
+                Đang tải thương hiệu...
+              </Select.Option>
+            )}
+          </Select>
+        </Form.Item>
+        <Form.Item
+          name='Price'
           label='Giá'
           rules={[{ required: true, message: 'Vui lòng nhập giá sản phẩm!' }]}
         >
           <Input type='number' min={0} placeholder='Nhập giá sản phẩm' />
         </Form.Item>
         <Form.Item
-          name='quantity'
+          name='Stock'
           label='Số lượng'
           rules={[{ required: true, message: 'Vui lòng nhập số lượng!' }]}
         >
           <Input type='number' min={0} placeholder='Nhập số lượng' />
         </Form.Item>
         <Form.Item
-          name='description'
+          name='Description'
           label='Mô tả'
           rules={[{ required: true, message: 'Vui lòng nhập mô tả sản phẩm!' }]}
         >

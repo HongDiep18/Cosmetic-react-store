@@ -180,16 +180,37 @@ export default function AdminProductsPage() {
         finalImageUrl: imageUrl,
       });
 
-      const productData = {
-        ProductName: values.ProductName,
-        Description: values.Description || '',
-        Price: Number(values.Price),
-        Stock: Number(values.Stock),
+      // Validate CategoryID
+      console.log('🔍 Categories available:', categories);
+      console.log('🔍 Selected CategoryID:', values.CategoryID);
+      if (!values.CategoryID || values.CategoryID === 'undefined' || values.CategoryID === 'null') {
+        message.error('Vui lòng chọn danh mục sản phẩm!');
+        return;
+      }
+
+      const foundCategory = categories.find((c) => String(c.CategoryID) === String(values.CategoryID));
+      console.log('🔍 Found category:', foundCategory);
+      
+      const productData: any = {
+        ProductName: values.ProductName?.trim() || '',
+        Description: values.Description?.trim() || '',
+        Price: Number(values.Price) || 0,
+        Stock: Number(values.Stock) || 0,
         Status: 'Available',
         Image: imageUrl, // Sửa từ values.ImageURL thành imageUrl (check cả Image và ImageURL)
-        CategoryID: values.CategoryID,
-        CategoryName: categories.find((c) => c.CategoryID === values.CategoryID)?.CategoryName,
+        CategoryID: String(values.CategoryID).trim(), // Đảm bảo là string và trim
+        CategoryName: foundCategory?.CategoryName || 'Uncategorized',
       };
+
+      // Thêm Brand nếu có (Brand là optional)
+      if (values.Brand && values.Brand !== '' && values.Brand !== 'undefined' && values.Brand !== 'null') {
+        productData.Brand = String(values.Brand).trim();
+      }
+
+      // Khi tạo sản phẩm mới, luôn set IsNew = true
+      if (modalMode === 'add') {
+        productData.IsNew = true;
+      }
 
       console.log('🔵 Submitting product data:', productData);
 
@@ -401,8 +422,9 @@ export default function AdminProductsPage() {
     const fetchCategories = async () => {
       try {
         const response = await apiClient.get('/api/categories');
+        console.log('📋 Categories API response:', response.data);
         // Xử lý response có thể là array hoặc object có data/items
-        let categoryList: Category[] = [];
+        let categoryList: any[] = [];
         const data = response.data;
 
         if (Array.isArray(data)) {
@@ -413,7 +435,18 @@ export default function AdminProductsPage() {
           categoryList = data.items;
         }
 
-        setCategories(categoryList);
+        // Map từ API response (có thể có _id) sang Category format (cần CategoryID)
+        const mappedCategories: Category[] = categoryList
+          .filter((cat) => cat && (cat.CategoryID || cat._id) && cat.CategoryName)
+          .map((cat) => ({
+            CategoryID: String(cat.CategoryID || cat._id || ''),
+            CategoryName: String(cat.CategoryName || ''),
+            CreatedAt: cat.CreatedAt,
+            UpdatedAt: cat.UpdatedAt,
+          }));
+
+        console.log('📋 Processed categories:', mappedCategories);
+        setCategories(mappedCategories);
       } catch (error) {
         console.error('Error fetching categories:', error);
         message.error('Không thể tải danh sách danh mục');
@@ -712,7 +745,7 @@ export default function AdminProductsPage() {
           >
             <option value='all'>Tất cả danh mục</option>
             {categories.map((category: Category) => (
-              <option key={category.CategoryID} value={category.CategoryName}>
+              <option key={category.CategoryID} value={category.CategoryID}>
                 {category.CategoryName}
               </option>
             ))}
