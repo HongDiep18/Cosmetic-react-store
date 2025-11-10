@@ -6,7 +6,12 @@ import Table from '../shared/Table';
 
 // import { adminOrders } from '~/data/mockData';
 // import type { AdminOrder } from '~/types/admin';
-import { apiGetOrderList, OrderResponse } from '~/modules/Admin/api/order.api';
+import {
+  apiGetOrderList,
+  OrderResponse,
+  apiUpdateOrderStatus,
+} from '~/modules/Admin/api/order.api';
+import OrderDetailPage from '~/modules/Admin/component/dashboard/OrderDetailPage';
 
 export default function OrdersPage() {
   const [searchTerm, setSearchTerm] = useState('');
@@ -24,7 +29,15 @@ export default function OrdersPage() {
     const fetchOrders = async () => {
       try {
         const data = await apiGetOrderList();
-        setOrders(data);
+        const formattedOrders = data.map((order: OrderResponse) => {
+          const countItem = order.Items?.reduce((sum, item) => sum + (item.Quantity || 0), 0) || 0;
+
+          return {
+            ...order,
+            CountItem: countItem,
+          };
+        });
+        setOrders(formattedOrders);
       } catch (err: any) {
         console.error('Lỗi tải đơn hàng:', err);
         setError('Không thể tải danh sách đơn hàng');
@@ -45,10 +58,23 @@ export default function OrdersPage() {
     processing: orders.filter((o) => o.Status === 'Processing').length,
     shipped: orders.filter((o) => o.Status === 'Shipped').length,
     delivered: orders.filter((o) => o.Status === 'Delivered').length,
+    failed: orders.filter((o) => o.Status === 'Failed').length,
     totalRevenue: orders.reduce((sum, o) => sum + (o.TotalAmount || 0), 0),
   };
 
-  const filteredOrders = orders.filter((order) => {
+  // Trước filteredOrders
+  const sortedOrders = [...orders].sort((a, b) => {
+    if (sortBy === 'amount-asc') {
+      return (a.TotalAmount || 0) - (b.TotalAmount || 0); // tăng dần
+    } else if (sortBy === 'amount-desc') {
+      return (b.TotalAmount || 0) - (a.TotalAmount || 0); // giảm dần
+    } else {
+      return 0; // 'none' => giữ nguyên thứ tự
+    }
+  });
+
+  // Sau đó lọc
+  const filteredOrders = sortedOrders.filter((order) => {
     const matchesSearch =
       order.OrderID?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       order.UserID?.toLowerCase().includes(searchTerm.toLowerCase());
@@ -64,6 +90,16 @@ export default function OrdersPage() {
 
   const totalPages = Math.ceil(filteredOrders.length / itemsPerPage);
 
+  const statusActions: Record<string, string[]> = {
+    Pending: ['Confirmed', 'Cancelled'],
+    Confirmed: ['Processing', 'Cancelled'],
+    Processing: ['Shipped', 'Cancelled'],
+    Shipped: ['Delivered', 'Failed'],
+    Failed: ['Pending'], // thử giao lại
+    Delivered: [],
+    Cancelled: [],
+  };
+
   useEffect(() => {
     const tableElement = document.querySelector('table');
     if (tableElement) {
@@ -75,11 +111,106 @@ export default function OrdersPage() {
     { key: '_id', label: 'Mã đơn hàng' },
     { key: 'UserID', label: 'Khách hàng' },
     { key: 'OrderDate', label: 'Ngày đặt' },
-    { key: 'TotalAmount', label: 'Tổng tiền' },
+    {
+      key: 'TotalAmount',
+      label: 'Tổng tiền',
+      render: (order: OrderResponse) => `${order.TotalAmount?.toLocaleString('vi-VN')} đồng`, // ✅ Hiển thị ở đây
+    },
     { key: 'CountItem', label: 'Số sản phẩm' },
-    { key: 'Status', label: 'Trạng thái đơn' },
-    { key: 'PaymentMethod', label: 'Phương thức thanh toán' },
+    {
+      key: 'Status',
+      label: 'Trạng thái đơn',
+      render: (order: OrderResponse) => {
+        const statusClass = getStatusColor(order.Status || '');
+
+        return (
+          <span
+            className={`
+      px-3 py-1 rounded-md text-sm font-medium transition
+        ${statusClass}
+      `}
+          >
+            {order.Status || 'Chưa có'}
+          </span>
+        );
+      },
+    },
+    { key: 'PaymentMethod', label: 'Thanh toán' },
+
+    {
+      key: 'actions',
+      label: 'Thao tác',
+      render: (order: OrderResponse) => {
+        const possibleActions = statusActions[order.Status || ''] || [];
+
+        return (
+          <div className='flex flex-col gap-2'>
+            <button
+              onClick={() => handleViewOrder(order)}
+              className='px-3 py-1 rounded-md text-sm font-medium transition hover:underline bg-gray-100 text-gray-800'
+            >
+              Xem
+            </button>
+
+            {possibleActions.length > 0 &&
+              possibleActions.map((status) => (
+                <button
+                  key={status}
+                  onClick={() => handleChangeStatus(order._id, status)}
+                  className={`px-3 py-1 rounded-md text-sm font-medium transition ${getStatusColor(
+                    status,
+                  )} hover:underline `}
+                >
+                  {status}
+                </button>
+              ))}
+          </div>
+        );
+      },
+    },
   ];
+
+  const [selectedOrder, setSelectedOrder] = useState<OrderResponse | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const handleViewOrder = (order: OrderResponse) => {
+    setSelectedOrder(order);
+    setIsModalOpen(true);
+  };
+
+  const getStatusColor = (status?: string) => {
+    switch (status) {
+      case 'Pending':
+        return 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200';
+      case 'Processing':
+        return 'bg-blue-100 text-blue-800 hover:bg-blue-200';
+      case 'Shipped':
+        return 'bg-pink-100 text-pink-800 hover:bg-pink-200';
+      case 'Delivered':
+        return 'bg-green-100 text-green-800 hover:bg-green-200';
+      case 'Cancelled':
+        return 'bg-red-100 text-red-800 hover:bg-red-200';
+      case 'Failed':
+        return 'bg-black text-white hover:bg-gray-800';
+      case 'Confirmed':
+        return 'bg-purple-100 text-purple-800 hover:bg-purple-200';
+      default:
+        return 'bg-gray-100 text-gray-800 hover:bg-gray-200';
+    }
+  };
+
+  const handleChangeStatus = async (orderId: string, newStatus: string) => {
+    if (!confirm(`Bạn có chắc muốn đổi trạng thái thành ${newStatus}?`)) return;
+
+    try {
+      const updatedOrder = await apiUpdateOrderStatus(orderId, newStatus);
+      setOrders((prev) => prev.map((o) => (o._id === updatedOrder._id ? updatedOrder : o)));
+    } catch (error) {
+      alert('❌ Không thể cập nhật trạng thái. Vui lòng thử lại.');
+    }
+    // TODO: Gọi API cập nhật trạng thái server
+    console.log(`Đơn ${orderId} chuyển sang trạng thái: ${newStatus}`);
+  };
 
   return (
     <div className='p-8 space-y-6'>
@@ -104,6 +235,10 @@ export default function OrdersPage() {
         <div className='bg-surface border border-border rounded-lg p-4'>
           <p className='text-foreground-muted text-sm'>Đang giao</p>
           <p className='text-2xl font-bold text-primary mt-2'>{stats.shipped}</p>
+        </div>
+        <div className='bg-surface border border-border rounded-lg p-4'>
+          <p className='text-foreground-muted text-sm'>Giao hàng thất bại</p>
+          <p className='text-2xl font-bold text-primary mt-2'>{stats.failed}</p>
         </div>
         <div className='bg-surface border border-border rounded-lg p-4'>
           <p className='text-foreground-muted text-sm'>Đã giao</p>
@@ -136,16 +271,18 @@ export default function OrdersPage() {
             <option value='Processing'>Đang xử lý</option>
             <option value='Shipped'>Đang giao</option>
             <option value='Delivered'>Đã giao</option>
-            <option value='Cancelled'>Bị Hủy</option>
+            <option value='Failed'>Giao hàng thất bại</option>
+            <option value='Cancelled'>Bị hủy</option>
           </select>
           <select
-            aria-label='tạm'
+            aria-label='sắp xếp theo tiền'
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
             className='px-4 py-2 bg-surface-light border border-border rounded text-foreground focus:outline-none focus:border-primary'
           >
-            <option value='date'>Sắp xếp theo ngày</option>
-            <option value='amount'>Sắp xếp theo tiền</option>
+            <option value='none'>Sắp xếp theo tổng tiền</option>
+            <option value='amount-desc'>Tổng tiền giảm</option>
+            <option value='amount-asc'>Tổng tiền tăng</option>
           </select>
           <Button variant='primary'>Tìm kiếm</Button>
         </div>
@@ -155,17 +292,7 @@ export default function OrdersPage() {
       {error && <p className='text-center text-danger mt-2'>{error}</p>}
 
       {/* BẢNG */}
-      <Table
-        columns={columns}
-        data={paginateData(
-          filteredOrders.map((order, index) => ({
-            index: (currentPage - 1) * itemsPerPage + index + 1,
-            ...order,
-            // OrderDate: new Date(order.OrderDate).toLocaleDateString('vi-VN'),
-            TotalAmount: `${order.TotalAmount?.toLocaleString('vi-VN')} đ`,
-          })),
-        )}
-      />
+      <Table columns={columns} data={paginateData(filteredOrders)} showActions={false} />
 
       {/* PHÂN TRANG */}
       <div className='flex justify-center items-center gap-4 mt-6'>
@@ -189,6 +316,11 @@ export default function OrdersPage() {
           Trang sau →
         </button>
       </div>
+
+      {/* CHI TIẾT ORDER */}
+      {isModalOpen && selectedOrder && (
+        <OrderDetailPage selectedOrder={selectedOrder} onClose={() => setIsModalOpen(false)} />
+      )}
     </div>
   );
 }
