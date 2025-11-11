@@ -27,10 +27,16 @@ export const getDeliveries = async (): Promise<any[]> => {
   }
 };
 
-// shipper portal detail (ensures OrderID present)
-export const getDeliveryById = async (shipmentId: string) => {
-  const response = await axios.get(`/api/shipper-portal/deliveries/${shipmentId}`);
-  return response.data;
+// Get delivery details by OrderID or ShipmentID
+// Backend accepts both OrderID and ShipmentID
+export const getDeliveryById = async (deliveryId: string) => {
+  try {
+    const response = await axios.get(`${BASE_URL}/deliveries/${deliveryId}`);
+    return response.data;
+  } catch (error: any) {
+    console.error('Failed to get delivery details:', error);
+    throw error;
+  }
 };
 
 export const updateDeliveryStatus = async (id: string, status: DeliveryStatus) => {
@@ -87,10 +93,35 @@ export const mapDeliveryToOrderStatusString = (status: DeliveryStatus): string =
   }
 };
 
-// Update order status via backend endpoint: PATCH /api/orders/{order_id}/status { Status }
+// Update order status via shipper endpoint: PATCH /api/shippers/deliveries/{order_id}/status { status }
 export const updateOrderStatus = async (orderId: string, statusString: string) => {
-  const response = await axios.patch(`/api/orders/${orderId}/status`, { Status: statusString });
-  return response.data;
+  console.log(
+    `📡 Calling PATCH /api/shippers/deliveries/${orderId}/status with status="${statusString}"`,
+  );
+  try {
+    const response = await axios.patch(`${BASE_URL}/deliveries/${orderId}/status`, {
+      status: statusString,
+    });
+    console.log('✅ Response received:', response.data);
+    return response.data;
+  } catch (error: any) {
+    console.error('❌ Error updating order status:', error);
+    // If shipper endpoint fails, try the orders endpoint as fallback
+    if (error.response?.status === 404 || error.response?.status === 405) {
+      console.log('⚠️ Shipper endpoint failed, trying orders endpoint as fallback');
+      try {
+        const response = await axios.patch(`/api/orders/${orderId}/status`, {
+          Status: statusString,
+        });
+        console.log('✅ Fallback response received:', response.data);
+        return response.data;
+      } catch (fallbackError: any) {
+        console.error('❌ Fallback also failed:', fallbackError);
+        throw fallbackError;
+      }
+    }
+    throw error;
+  }
 };
 
 // Function to subscribe to delivery status updates

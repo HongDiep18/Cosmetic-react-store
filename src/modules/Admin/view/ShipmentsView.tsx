@@ -260,7 +260,14 @@ export default function ShipmentsPage() {
     }
   }, [showCreateModal, fetchReadyOrders]);
 
-  const candidateOrders = readyOrders;
+  // Candidate orders must have Status = "Pending" or "Processing" and a usable OrderID
+  const candidateOrders: OrderOut[] = (readyOrders || [])
+    .map((o: any) => {
+      const orderId = o.OrderID ?? o.OrderId ?? o._id ?? o.id ?? '';
+      const status = (o.Status ?? '').toString().trim();
+      return { ...o, OrderID: String(orderId), Status: status } as OrderOut;
+    })
+    .filter((o: OrderOut) => o.OrderID && (o.Status === 'Pending' || o.Status === 'Processing'));
 
   const columns = [
     { key: 'ShipmentID', label: 'Mã vận đơn' },
@@ -552,11 +559,14 @@ export default function ShipmentsPage() {
                   className='w-full mt-1 px-3 py-2 bg-surface-light border border-border rounded'
                 >
                   <option value=''>-- Chọn đơn hàng --</option>
-                  {candidateOrders.map((o) => (
-                    <option key={o.OrderID} value={o.OrderID}>
-                      {o.OrderID}
-                    </option>
-                  ))}
+                  {candidateOrders.map((o) => {
+                    const id = o.OrderID;
+                    return (
+                      <option key={id} value={id}>
+                        {id}
+                      </option>
+                    );
+                  })}
                 </select>
               </label>
 

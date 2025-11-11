@@ -404,7 +404,7 @@ export default function AccountsPage() {
             <option value='Active'>Hoạt động</option>
             <option value='Inactive'>Vô hiệu hóa</option>
           </select>
-          <Button variant='primary'>Tìm kiếm</Button>
+          {/* <Button variant='primary'>Tìm kiếm</Button> */}
         </div>
       </div>
 

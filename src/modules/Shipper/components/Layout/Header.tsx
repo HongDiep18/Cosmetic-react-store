@@ -1,8 +1,21 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '~/modules/Auth/hooks/useAuth';
 
 export function ShipperHeader() {
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+      // Redirect to auth login/register page
+      navigate('/auth');
+    } catch (error) {
+      console.error('Logout failed:', error);
+      // Still redirect even if logout fails
+      navigate('/auth');
+    }
+  };
 
   return (
     <div className='container mx-auto px-4 py-4'>
@@ -22,17 +35,12 @@ export function ShipperHeader() {
         </div>
 
         <div className='flex items-center space-x-4'>
-          {user && (
-            <>
-              {/* <span className='text-gray-600'>{user.name}</span> */}
-              <button
-                onClick={logout}
-                className='px-4 py-2 text-sm text-white bg-pink-600 hover:bg-pink-700 rounded-md'
-              >
-                Đăng xuất
-              </button>
-            </>
-          )}
+          <button
+            onClick={handleLogout}
+            className='px-4 py-2 text-sm text-white bg-pink-600 hover:bg-pink-700 rounded-md transition-colors'
+          >
+            Đăng xuất
+          </button>
         </div>
       </div>
     </div>

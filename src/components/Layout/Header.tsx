@@ -23,7 +23,7 @@ export function Header() {
           {/* Logo */}
           <Link to='/' className='flex items-center gap-2'>
             <div className='flex h-8 w-8 items-center justify-center rounded-md bg-gray-900'>
-              <span className='text-lg font-bold text-white'>HD</span>
+              <span className='text-lg font-bold text-white'>S</span>
             </div>
             <span className='text-xl font-bold'>Cosmetic HD Shop</span>
           </Link>

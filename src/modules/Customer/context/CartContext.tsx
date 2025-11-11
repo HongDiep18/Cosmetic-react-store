@@ -52,15 +52,25 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setCartItems([]);
       try {
         localStorage.removeItem(CART_STORAGE_KEY);
-      } catch {}
-      message.open({ type: 'success', content: 'Đã xóa giỏ hàng sau khi đăng xuất', key: 'cart-cleared' });
+      } catch {
+        //
+      }
+      message.open({
+        type: 'success',
+        content: 'Đã xóa giỏ hàng sau khi đăng xuất',
+        key: 'cart-cleared',
+      });
     }
     prevTokenRef.current = token;
   }, [token]);
 
   const addToCart = (product: Product, quantity = 1) => {
     if (!token) {
-      message.open({ type: 'info', content: 'Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng', key: 'auth-required' });
+      message.open({
+        type: 'info',
+        content: 'Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng',
+        key: 'auth-required',
+      });
       navigate('/auth', { replace: false, state: { from: location } });
       return;
     }
@@ -71,7 +81,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (existingItem) {
       const newQuantity = existingItem.Quantity + quantity;
       if (newQuantity > product.Stock) {
-        message.open({ type: 'warning', content: `Số lượng vượt quá tồn kho. Còn ${product.Stock} sản phẩm.`, key: 'cart-warning' });
+        message.open({
+          type: 'warning',
+          content: `Số lượng vượt quá tồn kho. Còn ${product.Stock} sản phẩm.`,
+          key: 'cart-warning',
+        });
         return;
       }
 
@@ -80,17 +94,29 @@ export function CartProvider({ children }: { children: ReactNode }) {
           item.Product.ProductID === product.ProductID ? { ...item, Quantity: newQuantity } : item,
         ),
       );
-      message.open({ type: 'success', content: 'Đã cập nhật số lượng sản phẩm trong giỏ hàng', key: 'cart-success' });
+      message.open({
+        type: 'success',
+        content: 'Đã cập nhật số lượng sản phẩm trong giỏ hàng',
+        key: 'cart-success',
+      });
       return;
     }
 
     if (quantity > product.Stock) {
-      message.open({ type: 'warning', content: `Số lượng vượt quá tồn kho. Còn ${product.Stock} sản phẩm.`, key: 'cart-warning' });
+      message.open({
+        type: 'warning',
+        content: `Số lượng vượt quá tồn kho. Còn ${product.Stock} sản phẩm.`,
+        key: 'cart-warning',
+      });
       return;
     }
 
     setCartItems((prevItems) => [...prevItems, { Product: product, Quantity: quantity }]);
-    message.open({ type: 'success', content: 'Đã thêm sản phẩm vào giỏ hàng!', key: 'cart-success' });
+    message.open({
+      type: 'success',
+      content: 'Đã thêm sản phẩm vào giỏ hàng!',
+      key: 'cart-success',
+    });
   };
 
   const removeFromCart = (productId: string) => {

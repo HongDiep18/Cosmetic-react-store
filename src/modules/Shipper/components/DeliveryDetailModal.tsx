@@ -39,8 +39,13 @@ export default function DeliveryDetailModal({ _deliveryId, onClose }: DeliveryDe
         const data: ApiShipment = await getDeliveryById(_deliveryId);
         if (mounted) setShipment(data);
       } catch (err: any) {
-        console.error('Failed to load shipment', err);
-        if (mounted) setError(err?.response?.data?.message || err?.message || String(err));
+        console.error('Failed to load shipment details:', err);
+        const errorMessage =
+          err?.response?.data?.detail ||
+          err?.response?.data?.message ||
+          err?.message ||
+          'Không thể tải chi tiết đơn hàng';
+        if (mounted) setError(errorMessage);
       } finally {
         if (mounted) setLoading(false);
       }
@@ -98,25 +103,33 @@ export default function DeliveryDetailModal({ _deliveryId, onClose }: DeliveryDe
 
             <section className='space-y-2'>
               <h3 className='font-semibold'>Sản phẩm</h3>
-              <div className='border rounded-lg divide-y'>
-                {shipment.Items.map((item) => (
-                  <div key={item.ProductID} className='p-3 flex justify-between items-center'>
-                    <div>
-                      <p>{item.ProductName}</p>
-                      <p className='text-sm text-gray-500'>x{item.Quantity}</p>
-                    </div>
-                    <div className='text-right'>
-                      <p className='font-medium'>{item.Price.toLocaleString('vi-VN')}₫</p>
-                      <p className='text-sm text-gray-500'>
-                        {(item.Price * item.Quantity).toLocaleString('vi-VN')}₫
-                      </p>
-                    </div>
+              {shipment.Items && shipment.Items.length > 0 ? (
+                <>
+                  <div className='border rounded-lg divide-y'>
+                    {shipment.Items.map((item) => (
+                      <div key={item.ProductID} className='p-3 flex justify-between items-center'>
+                        <div>
+                          <p>{item.ProductName || 'Unknown Product'}</p>
+                          <p className='text-sm text-gray-500'>x{item.Quantity || 0}</p>
+                        </div>
+                        <div className='text-right'>
+                          <p className='font-medium'>
+                            {(item.Price || 0).toLocaleString('vi-VN')}₫
+                          </p>
+                          <p className='text-sm text-gray-500'>
+                            {((item.Price || 0) * (item.Quantity || 0)).toLocaleString('vi-VN')}₫
+                          </p>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-              <div className='text-right font-medium text-lg'>
-                Tổng cộng: {totalAmount.toLocaleString('vi-VN')}₫
-              </div>
+                  <div className='text-right font-medium text-lg'>
+                    Tổng cộng: {totalAmount.toLocaleString('vi-VN')}₫
+                  </div>
+                </>
+              ) : (
+                <p className='text-gray-500 text-sm'>Chưa có sản phẩm</p>
+              )}
             </section>
 
             <section className='grid grid-cols-2 gap-4'>

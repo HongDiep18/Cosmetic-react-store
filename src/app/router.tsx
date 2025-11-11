@@ -67,7 +67,11 @@ const router = createBrowserRouter([
 
   {
     path: '/shipper-management',
-    element: <ShipperPage />,
+    element: (
+      <RequireAuth>
+        <ShipperPage />
+      </RequireAuth>
+    ),
     children: [
       { index: true, element: <DeliveryListView /> },
       { path: 'deliveries', element: <DeliveryListView /> },
