@@ -8,9 +8,11 @@ import { apiMe } from '~/modules/Auth/api/auth.api';
 import { createOrder, createPayment } from '~/modules/Customer/api/payments.api';
 import { updateProductStock } from '~/modules/Customer/api/products.api';
 import type { CreateOrderPayload, CreatePaymentPayload } from '~/modules/Customer/api/payments.api';
+import { useCart } from '~/modules/Customer/context/CartContext';
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
+  const { clearCart } = useCart();
 
   const [cartItems, setCartItems] = useState<any[]>([]);
   const [formData, setFormData] = useState({
@@ -103,7 +105,7 @@ export default function CheckoutPage() {
       }
 
       // 🧹 Xóa giỏ hàng & chuyển hướng
-      localStorage.removeItem('cosmetic_cart');
+      clearCart();
       navigate('/profile?tab=orders&success=true');
     } catch (err) {
       console.error('❌ Lỗi khi đặt hàng:', err);

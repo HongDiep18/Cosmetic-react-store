@@ -68,10 +68,12 @@ export default function ProductsView() {
 
   const handleSubmit = async (values: Partial<AdminProduct>) => {
     console.log('🔵 ProductsView.handleSubmit - Received values:', values);
-    console.log('🔵 Image value:', (values as any).image);
+    console.log('🔵 CategoryID from values:', (values as any).CategoryID);
+    console.log('🔵 Type of CategoryID:', typeof (values as any).CategoryID);
+    console.log('🔵 Image value:', (values as any).Image || (values as any).image);
 
-    // Chuyển sang schema backend
-    const imageUrl = (values as any).image;
+    // Chuyển sang schema backend - kiểm tra cả Image (hoa) và image (thường)
+    const imageUrl = (values as any).Image || (values as any).image;
 
     if (!imageUrl) {
       console.error('❌ ProductsView: Image URL is missing!');
@@ -92,15 +94,25 @@ export default function ProductsView() {
       return;
     }
 
-    const payload = {
-      ProductName: values.name,
-      Description: (values as any).description || '',
-      Price: Number((values as any).price ?? 0),
-      Stock: Number((values as any).quantity ?? (values as any).stock ?? 0),
-      Status: values.status || 'Available',
+    const payload: any = {
+      ProductName: values.ProductName || (values as any).name || '',
+      Description: (values as any).Description || (values as any).description || '',
+      Price: Number((values as any).Price ?? (values as any).price ?? 0),
+      Stock: Number((values as any).Stock ?? (values as any).quantity ?? (values as any).stock ?? 0),
+      Status: values.Status || (values as any).status || 'Available',
       Image: String(imageUrl), // Convert sang string
       CategoryID: String(normalizedCategoryId),
     };
+
+    // Thêm Brand nếu có (Brand là optional)
+    if ((values as any).Brand && (values as any).Brand !== '' && (values as any).Brand !== 'undefined' && (values as any).Brand !== 'null') {
+      payload.Brand = String((values as any).Brand).trim();
+    }
+
+    // Khi tạo sản phẩm mới, luôn set IsNew = true
+    if (!selectedProduct?.id) {
+      payload.IsNew = true;
+    }
 
     console.log('🔵 ProductsView - Payload to API:', payload);
     try {
@@ -116,8 +128,21 @@ export default function ProductsView() {
       setSelectedProduct(undefined);
     } catch (error: any) {
       console.error('❌ Error in ProductsView.handleSubmit:', error);
-      const errorMsg =
-        error?.response?.data?.error || error?.message || 'Có lỗi xảy ra khi lưu sản phẩm!';
+      
+      // Xử lý lỗi chi tiết hơn
+      let errorMsg = 'Có lỗi xảy ra khi lưu sản phẩm!';
+      
+      if (error?.response?.data) {
+        // Nếu data là object, chuyển thành string
+        if (typeof error.response.data === 'object') {
+          errorMsg = JSON.stringify(error.response.data);
+        } else {
+          errorMsg = String(error.response.data);
+        }
+      } else if (error?.message) {
+        errorMsg = error.message;
+      }
+      
       message.error(errorMsg);
       // Không throw error nữa, để ProductForm không show duplicate error message
       // Modal sẽ không đóng khi có lỗi
@@ -178,7 +203,7 @@ export default function ProductsView() {
           Thêm sản phẩm
         </Button>
       </div>
-      <Table columns={columns} data={products as unknown as Record<string, unknown>[]} />
+      <Table columns={columns} data={products} />
       <ProductForm
         open={modalOpen}
         onClose={() => {

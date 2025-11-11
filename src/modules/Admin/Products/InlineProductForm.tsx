@@ -4,6 +4,14 @@ import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import type { Category } from '~/types/admin';
 import apiClient, { resolvedBaseURL } from '~/lib/axios';
 
+interface Brand {
+  id?: string;
+  _id?: string;
+  BrandName: string;
+  CreatedAt?: string;
+  UpdatedAt?: string;
+}
+
 // Chuẩn hóa URL ảnh về dạng tuyệt đối để luôn hiển thị được preview
 const toAbsoluteUrl = (src?: string): string => {
   if (!src) return '';
@@ -29,7 +37,46 @@ const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: Produc
   const [loading, setLoading] = useState(false);
   const [previewImage, setPreviewImage] = useState<string>('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [brands, setBrands] = useState<Brand[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Fetch brands từ API
+  useEffect(() => {
+    const fetchBrands = async () => {
+      try {
+        const response = await apiClient.get('/api/brands');
+        let brandList: any[] = [];
+        const data = response.data;
+
+        if (Array.isArray(data)) {
+          brandList = data;
+        } else if (data?.data && Array.isArray(data.data)) {
+          brandList = data.data;
+        } else if (data?.items && Array.isArray(data.items)) {
+          brandList = data.items;
+        }
+
+        // Map từ API response (có thể có _id) sang Brand format
+        const mappedBrands: Brand[] = brandList
+          .filter((brand) => brand && (brand.id || brand._id) && brand.BrandName)
+          .map((brand) => ({
+            id: String(brand.id || brand._id || ''),
+            _id: String(brand._id || brand.id || ''),
+            BrandName: String(brand.BrandName || ''),
+            CreatedAt: brand.CreatedAt,
+            UpdatedAt: brand.UpdatedAt,
+          }));
+
+        setBrands(mappedBrands);
+      } catch (error) {
+        console.error('Error fetching brands:', error);
+        // Không hiển thị error message vì brands là optional
+        setBrands([]);
+      }
+    };
+
+    fetchBrands();
+  }, []);
 
   // Đồng bộ ảnh preview khi mở form/đổi initialValues
   useEffect(() => {
@@ -83,21 +130,32 @@ const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: Produc
           : Number(initialValues.Price || initialValues.price || 0),
       Stock: Number(initialValues.Stock || initialValues.stock || initialValues.quantity || 0),
       Description: initialValues.Description || initialValues.description || '',
+      Brand: initialValues.Brand || initialValues.brand || undefined,
     };
 
     // Khi categories chưa có, tạm thời không set CategoryID để tránh Select hiển thị mã
     if (Array.isArray(categories) && categories.length > 0) {
-      let catId = String(
-        initialValues.CategoryID || initialValues.categoryId || initialValues.category || '',
+      // Filter categories hợp lệ trước
+      const validCategories = categories.filter(
+        (c) => c && c.CategoryID != null && c.CategoryID !== undefined && c.CategoryName
       );
-      const exists = categories.some((c) => String(c.CategoryID) === String(catId));
-      if (!exists) {
-        const matched = categories.find(
-          (c) => String(c.CategoryID).toLowerCase() === String(catId).toLowerCase(),
+      
+      if (validCategories.length > 0) {
+        let catId = String(
+          initialValues.CategoryID || initialValues.categoryId || initialValues.category || '',
         );
-        if (matched) catId = String(matched.CategoryID);
+        
+        if (catId && catId !== '' && catId !== 'undefined' && catId !== 'null') {
+          const exists = validCategories.some((c) => String(c.CategoryID) === String(catId));
+          if (!exists) {
+            const matched = validCategories.find(
+              (c) => String(c.CategoryID).toLowerCase() === String(catId).toLowerCase(),
+            );
+            if (matched) catId = String(matched.CategoryID);
+          }
+          (formValues as any).CategoryID = catId;
+        }
       }
-      (formValues as any).CategoryID = catId || undefined;
     }
 
     form.setFieldsValue(formValues);
@@ -124,10 +182,15 @@ const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: Produc
   };
 
   const handleSubmit = async (values: any) => {
-    console.log('🟡 InlineProductForm.handleSubmit called with values:', values);
-
     try {
       setLoading(true);
+      
+      // Validate CategoryID
+      if (!values.CategoryID || values.CategoryID === '' || values.CategoryID === 'undefined' || values.CategoryID === 'null' || values.CategoryID === undefined || values.CategoryID === null) {
+        message.error('Vui lòng chọn danh mục sản phẩm!');
+        setLoading(false);
+        return;
+      }
 
       let imageUrl = '';
 
@@ -189,12 +252,11 @@ const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: Produc
         Stock: Number(values.Stock),
         Status: 'Available',
         Image: imageUrl,
-        CategoryID: String(values.CategoryID),
+        CategoryID: String(values.CategoryID), // Đã validate ở trên nên luôn có giá trị
+        Brand: values.Brand || undefined, // Brand là optional
       };
-
-      console.log('🟡 Calling onSubmit with transformedValues:', transformedValues);
+       
       await onSubmit(transformedValues);
-      console.log('🟡 onSubmit completed');
       // Không show message ở đây, để ProductsView handle message
       if (mode === 'add') {
         form.resetFields();
@@ -248,18 +310,54 @@ const InlineProductForm = ({ initialValues, onSubmit, categories, mode }: Produc
           <Form.Item
             name='CategoryID'
             label='Danh mục'
-            rules={[{ required: true, message: 'Vui lòng chọn danh mục' }]}
+            rules={[{ 
+              required: true, 
+              message: 'Vui lòng chọn danh mục',
+              validator: (_, value) => {
+                if (!value || value === '' || value === 'undefined' || value === 'null' || value === undefined || value === null) {
+                  return Promise.reject('Vui lòng chọn danh mục');
+                }
+                return Promise.resolve();
+              }
+            }]}
             style={{ marginBottom: 12 }}
           >
             <Select placeholder='Chọn danh mục' size='middle'>
-              {categories.map((category) => (
-                <Select.Option
-                  key={String(category.CategoryID)}
-                  value={String(category.CategoryID)}
-                >
-                  {category.CategoryName}
-                </Select.Option>
-              ))}
+              {Array.isArray(categories) && categories
+                .filter((category) => category && category.CategoryID != null && category.CategoryID !== undefined && category.CategoryName)
+                .map((category, index) => {
+                  const categoryId = String(category.CategoryID || `category-${index}`);
+                  return (
+                    <Select.Option
+                      key={categoryId}
+                      value={categoryId}
+                    >
+                      {category.CategoryName || `Category ${index + 1}`}
+                    </Select.Option>
+                  );
+                })}
+            </Select>
+          </Form.Item>
+
+          <Form.Item
+            name='Brand'
+            label='Thương hiệu'
+            style={{ marginBottom: 12 }}
+          >
+            <Select placeholder='Chọn thương hiệu (tùy chọn)' size='middle' allowClear>
+              {Array.isArray(brands) && brands
+                .filter((brand) => brand && brand.BrandName)
+                .map((brand, index) => {
+                  const brandId = String(brand.id || brand._id || `brand-${index}`);
+                  return (
+                    <Select.Option
+                      key={brandId}
+                      value={brand.BrandName}
+                    >
+                      {brand.BrandName}
+                    </Select.Option>
+                  );
+                })}
             </Select>
           </Form.Item>
 
