@@ -6,11 +6,10 @@ import { getDeliveries } from '../api/shipper.api';
 
 export default function DeliveryListView() {
   const [selectedDeliveryId, setSelectedDeliveryId] = useState<string | null>(null);
+  const [orderToShipmentMap, setOrderToShipmentMap] = useState<Record<string, string>>({});
   const [activeStatus, setActiveStatus] = useState<DeliveryStatus>(DeliveryStatus.PENDING);
 
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
-  // Keep a separate map from shipment id -> OrderID to avoid typing Delivery with orderId
-  const [idToOrderId, setIdToOrderId] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,32 +45,41 @@ export default function DeliveryListView() {
     setError(null);
     try {
       // Get all deliveries from API (returns array directly)
+      // Don't pass status filter - filter on frontend instead for better UX
       const shipments = await getDeliveries();
 
       // Convert API response format to our Delivery type
-      const orderMap: Record<string, string> = {};
+      const map: Record<string, string> = {};
       const normalized: Delivery[] = shipments.map((it: any) => {
-        // API response format:
+        // API response format (after backend fix):
         // {
         //   "ShipmentID": "6900b1a0c12e61a29c18dd01",
+        //   "OrderID": "6900b1a0c12e61a29c18dd02",  // ✅ Now included
         //   "TrackingNumber": "GHTK_10019",
         //   "CustomerName": "Nguyễn Văn An",
         //   "ShippingAddress": "123 Đường Nguyễn Huệ, Quận 1, TP. HCM",
         //   "CODAmount": 0.0,
-        //   "Status": "Delivered"
+        //   "Status": "Delivered",
+        //   "CustomerPhone": "0123456789",
+        //   "Items": [...]
         // }
-        // Use ShipmentID as primary ID for API calls, fallback to TrackingNumber
-        const shipmentId = it.ShipmentID || it.TrackingNumber || it.OrderID || it.id;
-        const trackingNumber = it.TrackingNumber || it.trackingNumber || shipmentId;
+        // Extract OrderID - this is the MongoDB _id of the order, used for status updates
+        const orderId = it.OrderID || it.orderID || it.OrderId || it._id || it.id;
+        const shipmentId = it.ShipmentID || it.shipmentID || it.ShipmentId;
+        const trackingNumber = it.TrackingNumber || it.trackingNumber || shipmentId || orderId;
         const statusFromApi = it.Status || it.ShipmentStatus || it.status || it.OrderStatus || '';
 
-        // Record mapping for later order status updates
-        if (shipmentId && it.OrderID) {
-          orderMap[String(shipmentId)] = String(it.OrderID);
+        if (!orderId) {
+          console.warn('⚠️ Delivery missing OrderID:', it);
+        }
+
+        // Keep mapping OrderID -> ShipmentID for opening detail modal
+        if (orderId && shipmentId) {
+          map[String(orderId)] = String(shipmentId);
         }
 
         return {
-          id: String(shipmentId), // Use ShipmentID for API calls
+          id: String(orderId), // Use OrderID as primary ID for status updates
           trackingNumber,
           status: normalizeStatus(statusFromApi),
           address: it.ShippingAddress || it.address || '',
@@ -87,8 +95,8 @@ export default function DeliveryListView() {
         } as Delivery;
       });
 
-      setIdToOrderId(orderMap);
       setDeliveries(normalized);
+      setOrderToShipmentMap(map);
     } catch (err: any) {
       console.error('Failed loading deliveries from API', err);
       // Use mock data as fallback when API fails
@@ -102,54 +110,68 @@ export default function DeliveryListView() {
   const filteredDeliveries = deliveries.filter((d: Delivery) => d.status === activeStatus);
 
   const handleSelectDelivery = (id: string) => {
-    setSelectedDeliveryId(id);
+    // Prefer ShipmentID for detail API if available, fallback to OrderID
+    const shipmentId = orderToShipmentMap[id];
+    setSelectedDeliveryId(shipmentId || id);
   };
 
   const handleUpdateStatus = async (id: string, newStatus: DeliveryStatus) => {
     try {
       setError(null);
-      const { getDeliveryById, updateOrderStatus, mapDeliveryToOrderStatusString } = await import(
+      const { updateOrderStatus, mapDeliveryToOrderStatusString } = await import(
         '../api/shipper.api'
       );
 
-      // Prefer using cached OrderID from map; fallback to detail API
-      let orderId: string | undefined = idToOrderId[id];
+      // id is the OrderID (set in loadDeliveries from API response)
+      const orderId = id;
+
       if (!orderId) {
-        const detail: any = await getDeliveryById(id);
-        orderId = detail?.OrderID;
-        if (orderId) {
-          setIdToOrderId((prev) => ({ ...prev, [id]: orderId as string }));
-        }
-      }
-      if (orderId) {
-        const orderStatus = mapDeliveryToOrderStatusString(newStatus);
-        // Ensure order update succeeds before UI transition
-        const updated = await updateOrderStatus(orderId, orderStatus);
-        const updatedStatus = String(updated?.Status || '').toLowerCase();
-        const expected = String(orderStatus).toLowerCase();
-        if (!updated || updatedStatus !== expected) {
-          console.warn('Order status update mismatch', { updated });
-          setError('Cập nhật đơn hàng không khớp trạng thái mong đợi. Vui lòng thử lại.');
-          return;
-        }
-      } else {
-        console.warn('Could not update order status: missing OrderID for shipment', id);
-        setError('Không tìm thấy OrderID để cập nhật trạng thái đơn hàng.');
+        setError('Không tìm thấy ID đơn hàng. Vui lòng tải lại trang.');
         return;
       }
 
-      // Optimistic UI update
+      // Map DeliveryStatus enum to backend status string
+      const orderStatus = mapDeliveryToOrderStatusString(newStatus);
+
+      console.log(`📤 Updating order ${orderId} to status "${orderStatus}"`);
+
+      // Call backend to update order status
+      // Uses /api/shippers/deliveries/{orderId}/status endpoint
+      const updated = await updateOrderStatus(orderId, orderStatus);
+
+      console.log('✅ Backend response:', updated);
+
+      // Verify status was updated
+      if (!updated) {
+        setError('Không nhận được phản hồi từ server. Vui lòng thử lại.');
+        return;
+      }
+
+      // Optimistic UI update - update the delivery status in the list
       setDeliveries((prev) => prev.map((d) => (d.id === id ? { ...d, status: newStatus } : d)));
 
-      // Switch to the tab matching the new status for better UX
+      // Switch to the tab matching the new status
       setActiveStatus(newStatus);
 
-      // Refresh data from backend
-      await loadDeliveries(newStatus);
+      // Refresh data from backend after a short delay to ensure consistency
+      setTimeout(() => {
+        loadDeliveries(newStatus).catch((e) => console.warn('Refresh after update failed', e));
+      }, 500);
     } catch (err: any) {
-      const backendDetail = err?.response?.data?.detail || err?.message || String(err);
-      console.error('Failed to update order status', backendDetail);
+      const backendDetail =
+        err?.response?.data?.detail || err?.response?.data?.message || err?.message || String(err);
+      console.error('❌ Failed to update order status:', {
+        error: err,
+        response: err?.response?.data,
+        orderId: id,
+        status: newStatus,
+      });
       setError('Không thể cập nhật trạng thái đơn hàng: ' + backendDetail);
+
+      // Revert optimistic update on error
+      setTimeout(() => {
+        loadDeliveries(activeStatus).catch((e) => console.warn('Refresh after error failed', e));
+      }, 1000);
     }
   };
 
