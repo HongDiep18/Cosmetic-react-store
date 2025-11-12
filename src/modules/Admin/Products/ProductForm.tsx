@@ -173,9 +173,9 @@ export default function ProductForm({
     if (open && categories.length > 0 && initialValues) {
       // Filter categories hợp lệ trước
       const validCategories = categories.filter(
-        (cat) => cat && cat.CategoryID != null && cat.CategoryID !== undefined && cat.CategoryName
+        (cat) => cat && cat.CategoryID != null && cat.CategoryID !== undefined && cat.CategoryName,
       );
-      
+
       // Set form values với CategoryID được convert sang string
       // Đảm bảo CategoryID match với value trong Select
       let categoryId: string | undefined = initialValues.CategoryID
@@ -203,7 +203,10 @@ export default function ProductForm({
       const formValues: any = {
         ProductName: initialValues.name || initialValues.ProductName || '',
         CategoryID: categoryId || undefined,
-        Price: initialValues.price || initialValues.Price ? String(initialValues.price || initialValues.Price).replace(/[₫,]/g, '') : '',
+        Price:
+          initialValues.price || initialValues.Price
+            ? String(initialValues.price || initialValues.Price).replace(/[₫,]/g, '')
+            : '',
         Stock: initialValues.quantity ?? initialValues.stock ?? initialValues.Stock ?? '',
         Description: initialValues.description || initialValues.Description || '',
         Brand: initialValues.Brand || initialValues.brand || undefined,
@@ -347,22 +350,54 @@ export default function ProductForm({
         return;
       }
 
-      // Submit thông tin sản phẩm với URL ảnh
-      const submitData = {
-        ...values,
-        Image: finalImageUrl, // Đảm bảo image URL được truyền
-        Status: values.Status || initialValues?.status || 'Available',
-        CategoryID: (values as any).CategoryID || initialValues?.CategoryID,
-        Brand: (values as any).Brand || initialValues?.Brand || undefined, // Brand là optional
+      // Get category and brand info
+      const categoryId = (values as any).CategoryID || initialValues?.CategoryID;
+      const selectedCategory = categories.find(
+        (cat) => String(cat.CategoryID) === String(categoryId),
+      );
+
+      const brandName = (values as any).Brand || initialValues?.Brand;
+      const selectedBrand = brands.find((b) => b.BrandName === brandName);
+
+      // Submit thông tin sản phẩm với URL ảnh và embedded structure
+      const submitData: any = {
+        productName: values.ProductName || (values as any).name || '',
+        description: (values as any).Description || (values as any).description || '',
+        price: Number((values as any).Price ?? (values as any).price ?? 0),
+        stock: Number(
+          (values as any).Stock ?? (values as any).quantity ?? (values as any).stock ?? 0,
+        ),
+        status: (values as any).Status || initialValues?.status || 'available',
+        image: finalImageUrl,
+        category: selectedCategory
+          ? {
+              categoryId: String(selectedCategory.CategoryID),
+              name: selectedCategory.CategoryName,
+            }
+          : undefined,
+        brand: selectedBrand
+          ? {
+              brandId: String(selectedBrand.id || selectedBrand._id),
+              name: selectedBrand.BrandName,
+            }
+          : undefined,
       };
 
-      console.log('📤 Submitting data with image:', submitData.Image);
+      console.log('📤 Submitting data with image:', submitData.image);
       console.log('📤 Full submitData:', JSON.stringify(submitData, null, 2));
 
       // Đảm bảo image có giá trị trước khi submit
-      if (!submitData.Image) {
+      if (!submitData.image) {
         console.error('❌ CRITICAL: submitData.image is undefined!');
         message.error('Lỗi: Không có URL ảnh để lưu!');
+        setLoading(false);
+        return;
+      }
+
+      // Đảm bảo category có giá trị
+      if (!submitData.category || !submitData.category.categoryId) {
+        console.error('❌ CRITICAL: submitData.category is missing!');
+        message.error('Lỗi: Vui lòng chọn danh mục!');
         setLoading(false);
         return;
       }
@@ -444,14 +479,17 @@ export default function ProductForm({
           <Select placeholder='Chọn danh mục'>
             {Array.isArray(categories) && categories.length > 0 ? (
               categories
-                .filter((category) => category && category.CategoryID != null && category.CategoryID !== undefined && category.CategoryName)
+                .filter(
+                  (category) =>
+                    category &&
+                    category.CategoryID != null &&
+                    category.CategoryID !== undefined &&
+                    category.CategoryName,
+                )
                 .map((category, index) => {
                   const categoryId = String(category.CategoryID || `category-${index}`);
                   return (
-                    <Select.Option
-                      key={categoryId}
-                      value={categoryId}
-                    >
+                    <Select.Option key={categoryId} value={categoryId}>
                       {category.CategoryName || `Category ${index + 1}`}
                     </Select.Option>
                   );
@@ -463,10 +501,7 @@ export default function ProductForm({
             )}
           </Select>
         </Form.Item>
-        <Form.Item
-          name='Brand'
-          label='Thương hiệu'
-        >
+        <Form.Item name='Brand' label='Thương hiệu'>
           <Select placeholder='Chọn thương hiệu (tùy chọn)' allowClear>
             {Array.isArray(brands) && brands.length > 0 ? (
               brands
@@ -474,10 +509,7 @@ export default function ProductForm({
                 .map((brand, index) => {
                   const brandId = String(brand.id || brand._id || `brand-${index}`);
                   return (
-                    <Select.Option
-                      key={brandId}
-                      value={brand.BrandName}
-                    >
+                    <Select.Option key={brandId} value={brand.BrandName}>
                       {brand.BrandName}
                     </Select.Option>
                   );

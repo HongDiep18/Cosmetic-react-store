@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 
 import Input from '../shared/Input';
 import Button from '../shared/Button';
@@ -12,6 +12,7 @@ import {
   apiUpdateOrderStatus,
 } from '~/modules/Admin/api/order.api';
 import OrderDetailPage from '~/modules/Admin/component/dashboard/OrderDetailPage';
+import { useOrderUpdates } from '~/modules/Admin/hooks/useOrderUpdates';
 
 export default function OrdersPage() {
   const [searchTerm, setSearchTerm] = useState('');
@@ -25,33 +26,52 @@ export default function OrdersPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
 
-  useEffect(() => {
-    const fetchOrders = async () => {
-      try {
-        const data = await apiGetOrderList();
-        const formattedOrders = data.map((order: OrderResponse) => {
-          const countItem = order.Items?.reduce((sum, item) => sum + (item.Quantity || 0), 0) || 0;
+  // Fetch orders from API
+  const fetchOrders = useCallback(async () => {
+    try {
+      const data = await apiGetOrderList();
+      const formattedOrders = data.map((order: OrderResponse) => {
+        const countItem = order.Items?.reduce((sum, item) => sum + (item.Quantity || 0), 0) || 0;
 
-          return {
-            ...order,
-            CountItem: countItem,
-          };
-        });
-        setOrders(formattedOrders);
-      } catch (err: any) {
-        console.error('Lỗi tải đơn hàng:', err);
-        setError('Không thể tải danh sách đơn hàng');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchOrders();
+        return {
+          ...order,
+          CountItem: countItem,
+        };
+      });
+      setOrders(formattedOrders);
+    } catch (err: any) {
+      console.error('Lỗi tải đơn hàng:', err);
+      setError('Không thể tải danh sách đơn hàng');
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  // Load orders on initial mount
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
+
+  // Subscribe to order status updates from shipper and auto-refetch
+  useOrderUpdates(async () => {
+    console.log('📡 Order update received, refetching orders...');
+    await fetchOrders();
+  });
 
   useEffect(() => {
     setCurrentPage(1);
   }, [searchTerm, statusFilter]);
+
+  // Periodic refetch every 15 seconds to keep data in sync with shipper updates
+  useEffect(() => {
+    const interval = setInterval(() => {
+      console.log('🔄 Admin: Periodic refetch orders...');
+      fetchOrders().catch((e) => console.warn('Periodic refetch error:', e));
+    }, 15000); // Refetch every 15 seconds
+
+    return () => clearInterval(interval);
+  }, [fetchOrders]);
+
   const stats = {
     total: orders.length,
     pending: orders.filter((o) => o.Status === 'Pending').length,
@@ -73,11 +93,65 @@ export default function OrdersPage() {
     }
   });
 
-  // Sau đó lọc
+  // Sau đó lọc - tìm kiếm trên tất cả các cột, không phân biệt hoa thường
   const filteredOrders = sortedOrders.filter((order) => {
+    const searchLower = searchTerm.toLowerCase();
+
+    // Nếu không có từ khóa tìm kiếm, hiển thị tất cả (nếu match status filter)
+    if (!searchLower) {
+      const matchesStatus = statusFilter === 'all' || order.Status === statusFilter;
+      return matchesStatus;
+    }
+
+    // Tìm kiếm trên tất cả các cột trong bảng
     const matchesSearch =
-      order.OrderID?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      order.UserID?.toLowerCase().includes(searchTerm.toLowerCase());
+      // Mã đơn hàng
+      String(order._id || '')
+        .toLowerCase()
+        .includes(searchLower) ||
+      String(order.OrderID || '')
+        .toLowerCase()
+        .includes(searchLower) ||
+      // Khách hàng (UserID)
+      String(order.UserID || '')
+        .toLowerCase()
+        .includes(searchLower) ||
+      String(order.UserName || '')
+        .toLowerCase()
+        .includes(searchLower) ||
+      // Ngày đặt
+      String(order.OrderDate || '')
+        .toLowerCase()
+        .includes(searchLower) ||
+      // Tổng tiền
+      String(order.TotalAmount || '')
+        .toLowerCase()
+        .includes(searchLower) ||
+      // Số sản phẩm
+      String(order.CountItem || '')
+        .toLowerCase()
+        .includes(searchLower) ||
+      // Trạng thái đơn
+      String(order.Status || '')
+        .toLowerCase()
+        .includes(searchLower) ||
+      // Thanh toán
+      String(order.PaymentMethod || '')
+        .toLowerCase()
+        .includes(searchLower) ||
+      // Địa chỉ giao hàng
+      String(order.ShippingAddress || '')
+        .toLowerCase()
+        .includes(searchLower) ||
+      // Ngày tạo
+      String(order.CreatedAt || '')
+        .toLowerCase()
+        .includes(searchLower) ||
+      // Ngày cập nhật
+      String(order.UpdatedAt || '')
+        .toLowerCase()
+        .includes(searchLower);
+
     const matchesStatus = statusFilter === 'all' || order.Status === statusFilter;
     return matchesSearch && matchesStatus;
   });
@@ -109,7 +183,7 @@ export default function OrdersPage() {
 
   const columns = [
     { key: '_id', label: 'Mã đơn hàng' },
-    { key: 'UserID', label: 'Khách hàng' },
+    // { key: 'UserID', label: 'Khách hàng' },
     { key: 'OrderDate', label: 'Ngày đặt' },
     {
       key: 'TotalAmount',
@@ -135,7 +209,7 @@ export default function OrdersPage() {
         );
       },
     },
-    { key: 'PaymentMethod', label: 'Thanh toán' },
+    // { key: 'PaymentMethod', label: 'Thanh toán' },
 
     {
       key: 'actions',
@@ -256,7 +330,7 @@ export default function OrdersPage() {
       <div className='bg-surface border border-border rounded-lg p-6 space-y-4'>
         <div className='grid grid-cols-1 md:grid-cols-4 gap-4'>
           <Input
-            placeholder='Tìm kiếm mã đơn hoặc tên khách hàng...'
+            placeholder='Tìm kiếm...'
             value={searchTerm}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
           />

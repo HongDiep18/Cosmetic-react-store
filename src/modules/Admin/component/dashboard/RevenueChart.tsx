@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 
 interface DailyRevenue {
@@ -67,12 +66,12 @@ export default function RevenueLast7Days() {
 
       {/* Bộ chọn ngày */}
       <div style={{ marginBottom: '20px' }}>
-        <label htmlFor="date-picker" style={{ marginRight: '10px', fontWeight: 'bold' }}>
+        <label htmlFor='date-picker' style={{ marginRight: '10px', fontWeight: 'bold' }}>
           Chọn ngày:
         </label>
         <input
-          id="date-picker"
-          type="date"
+          id='date-picker'
+          type='date'
           value={selectedDate}
           onChange={handleDateChange}
           style={{ padding: '5px 8px' }}

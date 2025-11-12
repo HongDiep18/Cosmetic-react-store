@@ -42,32 +42,32 @@ export default function AccountsPage() {
 
   const customerStats = {
     total: customers.length,
-    active: customers.filter((c) => c.Status === 'Active').length,
-    inactive: customers.filter((c) => c.Status === 'Inactive').length,
+    active: customers.filter((c) => c.status === 'Active').length,
+    inactive: customers.filter((c) => c.status === 'Inactive').length,
     totalOrders: customers.reduce((sum, c) => sum + (c.TotalOrders || 0), 0),
   };
 
   const shipperStats = {
     total: shippers.length,
-    active: shippers.filter((s) => s.Status === 'Active').length,
-    inactive: shippers.filter((s) => s.Status === 'Inactive').length,
+    active: shippers.filter((s) => s.status === 'Active').length,
+    inactive: shippers.filter((s) => s.status === 'Inactive').length,
     totalDeliveries: shippers.reduce((sum, s) => sum + (s.TotalDeliveries || 0), 0),
   };
 
   // 🔍 Lọc dữ liệu theo search và trạng thái
   const filteredCustomers: AccountResponse[] = customers.filter((customer) => {
     const matchesSearch =
-      customer.FullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (customer.Email ?? '').toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesStatus = statusFilter === 'all' || customer.Status === statusFilter;
+      (customer.profile?.fullName ?? '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (customer.email ?? '').toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesStatus = statusFilter === 'all' || customer.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
   const filteredShippers: AccountResponse[] = shippers.filter((shipper) => {
     const matchesSearch =
-      shipper.FullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (shipper.Email ?? '').toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesStatus = statusFilter === 'all' || shipper.Status === statusFilter;
+      (shipper.profile?.fullName ?? '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (shipper.email ?? '').toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesStatus = statusFilter === 'all' || shipper.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
@@ -169,9 +169,9 @@ export default function AccountsPage() {
         }
         alert('✅ Cập nhật tài khoản thành công!');
 
-        // Cập nhật thông tin user
-        if (formData.roleName === 'User' && formData.idUser) {
-          await apiUpdateUser(formData.idUser, {
+        // Cập nhật thông tin user hoặc shipper (dùng account_id)
+        if (formData.roleName === 'User' && formData.idAccount) {
+          await apiUpdateUser(formData.idAccount, {
             FullName: formData.fullName,
             Phone: formData.phone,
             Address: formData.address,
@@ -179,8 +179,8 @@ export default function AccountsPage() {
           console.log('Đã cập nhật thông tin User');
         }
         // Cập nhật thông tin shipper
-        else if (formData.roleName === 'Shipper' && formData.idShipper) {
-          await apiUpdateShipper(formData.idShipper, {
+        else if (formData.roleName === 'Shipper' && formData.idAccount) {
+          await apiUpdateShipper(formData.idAccount, {
             FullName: formData.fullName,
             Phone: formData.phone,
           });
@@ -511,32 +511,32 @@ export default function AccountsPage() {
           columns={customerColumns}
           data={paginateData(
             filteredCustomers
-              .filter((c) => c.RoleName == 'User')
+              .filter((c) => c.role == 'User')
               .map((c, index) => ({
                 index: index + 1,
-                id: c.AccountID,
-                userId: c.UserID,
-                name: c.FullName,
+                id: c._id,
+                userId: c._id,
+                name: c.profile?.fullName ?? '',
                 password: '********',
-                email: c.Email,
-                phone: c.Phone,
-                address: c.Address,
-                joinDate: new Date(c.CreatedAt ?? new Date()).toLocaleDateString('vi-VN'),
+                email: c.email,
+                phone: c.profile?.phone ?? '',
+                address: c.profile?.address ?? '',
+                joinDate: new Date(c.createdAt ?? new Date()).toLocaleDateString('vi-VN'),
                 totalOrders: c.TotalOrders,
-                status: c.Status,
+                status: c.status,
                 actions: (
                   <EditButton
                     account={{
-                      id: c.AccountID,
-                      userId: c.UserID,
+                      id: c._id,
+                      userId: c._id,
                       shipperId: '',
-                      roleName: c.RoleName,
-                      name: c.FullName,
-                      password: c.PasswordHash,
-                      address: c.Address,
-                      email: c.Email ?? '',
-                      phone: c.Phone ?? '',
-                      status: c.Status ?? '',
+                      roleName: c.role,
+                      name: c.profile?.fullName ?? '',
+                      password: c.passwordHash ?? '',
+                      address: c.profile?.address ?? '',
+                      email: c.email ?? '',
+                      phone: c.profile?.phone ?? '',
+                      status: c.status ?? '',
                     }}
                     onEdit={handleEdit}
                   />
@@ -551,31 +551,31 @@ export default function AccountsPage() {
           columns={shipperColumns}
           data={paginateData(
             filteredShippers
-              .filter((c) => c.RoleName == 'Shipper')
+              .filter((c) => c.role == 'Shipper')
               .map((s, index) => ({
                 index: index + 1,
-                id: s.AccountID,
-                shipperId: s.ShipperID,
-                name: s.FullName,
+                id: s._id,
+                shipperId: s._id,
+                name: s.profile?.fullName ?? '',
                 password: '********',
-                email: s.Email,
-                phone: s.Phone,
-                joinDate: new Date(s.CreatedAt ?? new Date()).toLocaleDateString('vi-VN'),
+                email: s.email,
+                phone: s.profile?.phone ?? '',
+                joinDate: new Date(s.createdAt ?? new Date()).toLocaleDateString('vi-VN'),
                 totalDeliveries: s.TotalDeliveries,
-                status: s.Status,
+                status: s.status,
                 actions: (
                   <EditButton
                     account={{
-                      id: s.AccountID,
-                      shipperId: s.ShipperID,
+                      id: s._id,
+                      shipperId: s._id,
                       userId: '',
                       roleName: 'Shipper',
-                      name: s.FullName,
-                      password: s.PasswordHash,
-                      address: s.Address,
-                      email: s.Email,
-                      phone: s.Phone,
-                      status: s.Status,
+                      name: s.profile?.fullName ?? '',
+                      password: s.passwordHash ?? '',
+                      address: s.profile?.address ?? '',
+                      email: s.email,
+                      phone: s.profile?.phone ?? '',
+                      status: s.status,
                     }}
                     onEdit={handleEdit}
                   />

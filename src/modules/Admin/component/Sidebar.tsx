@@ -23,26 +23,25 @@ export default function Sidebar() {
     { to: '/admin/products', label: 'Quản lý Sản phẩm', icon: '💄' },
     { to: '/admin/shipments', label: 'Quản lý Giao hàng', icon: '🚚' },
     { to: '/admin/accounts', label: 'Quản lý Tài khoản', icon: '👥' },
-    // { to: '/admin/reviews', label: 'Quản lý Đánh giá', icon: '⭐' },
     { to: '/admin/reports', label: 'Báo cáo & Thống kê', icon: '📈' },
   ];
 
-  // Get first letter of email or name for avatar
+  // Lấy chữ cái đầu tiên của email hoặc tên để làm avatar
   const getInitial = () => {
-    if (user?.Email) {
-      return user.Email.charAt(0).toUpperCase();
+    if (user?.email) {
+      return user.email.charAt(0).toUpperCase();
     }
-    return 'A';
+    return 'User A';
   };
 
-  // Get display name
+  // Lấy tên hiển thị
   const getDisplayName = () => {
-    return user?.FullName || 'Admin';
+    return user?.profile?.fullName || 'Admin';
   };
 
-  // Get display email
+  // Lấy email hiển thị
   const getDisplayEmail = () => {
-    return user?.Email || 'admin@cosmetics.com';
+    return user?.email || 'admin@cosmetics.com';
   };
 
   return (

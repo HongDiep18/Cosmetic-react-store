@@ -39,19 +39,23 @@ export default function ProductsView() {
       }
 
       const mapped = list.map((p: any) => {
-        const productImage = p.Image || p.image || '';
+        const productImage = p.image || p.Image || '';
+        const categoryName = p.category?.name || p.CategoryName || '';
+        const categoryId = p.category?.categoryId || p.CategoryID || '';
         return {
-          id: String(p.ProductID || p._id || p.id || ''),
-          name: p.ProductName || p.name || '',
-          category: p.CategoryName || p.category || '',
-          price: `₫${Number(p.Price || p.price || 0).toLocaleString('vi-VN')}`,
-          stock: Number(p.Stock ?? p.quantity ?? 0),
-          status: p.Status || p.status || 'Có sẵn',
-          rating: `${Number(p.Rating || p.rating || 0)}⭐`,
-          quantity: Number(p.Stock ?? p.quantity ?? 0),
-          image: productImage, // Map Image từ backend
-          description: p.Description || p.description || '',
-          CategoryID: p.CategoryID || p.categoryId || '',
+          id: String(p._id || p.id || p.ProductID || ''),
+          name: p.productName || p.ProductName || p.name || '',
+          category: categoryName,
+          price: `₫${Number(p.price || p.Price || 0).toLocaleString('vi-VN')}`,
+          stock: Number(p.stock ?? p.Stock ?? p.quantity ?? 0),
+          status: p.status || p.Status || 'Có sẵn',
+          rating: `${Number(p.rating || p.Rating || 0)}⭐`,
+          quantity: Number(p.stock ?? p.Stock ?? p.quantity ?? 0),
+          image: productImage,
+          description: p.description || p.Description || '',
+          CategoryID: categoryId,
+          Brand: p.brand?.name || p.Brand || '',
+          BrandID: p.brand?.brandId || p.BrandID || '',
         };
       });
       setProducts(mapped);
@@ -94,24 +98,12 @@ export default function ProductsView() {
       return;
     }
 
-    const payload: any = {
-      ProductName: values.ProductName || (values as any).name || '',
-      Description: (values as any).Description || (values as any).description || '',
-      Price: Number((values as any).Price ?? (values as any).price ?? 0),
-      Stock: Number((values as any).Stock ?? (values as any).quantity ?? (values as any).stock ?? 0),
-      Status: values.Status || (values as any).status || 'Available',
-      Image: String(imageUrl), // Convert sang string
-      CategoryID: String(normalizedCategoryId),
-    };
+    // Use new structure from ProductForm
+    const payload = values as any;
 
-    // Thêm Brand nếu có (Brand là optional)
-    if ((values as any).Brand && (values as any).Brand !== '' && (values as any).Brand !== 'undefined' && (values as any).Brand !== 'null') {
-      payload.Brand = String((values as any).Brand).trim();
-    }
-
-    // Khi tạo sản phẩm mới, luôn set IsNew = true
-    if (!selectedProduct?.id) {
-      payload.IsNew = true;
+    // Ensure image is set
+    if (!payload.image && imageUrl) {
+      payload.image = String(imageUrl);
     }
 
     console.log('🔵 ProductsView - Payload to API:', payload);
@@ -128,10 +120,10 @@ export default function ProductsView() {
       setSelectedProduct(undefined);
     } catch (error: any) {
       console.error('❌ Error in ProductsView.handleSubmit:', error);
-      
+
       // Xử lý lỗi chi tiết hơn
       let errorMsg = 'Có lỗi xảy ra khi lưu sản phẩm!';
-      
+
       if (error?.response?.data) {
         // Nếu data là object, chuyển thành string
         if (typeof error.response.data === 'object') {
@@ -142,7 +134,7 @@ export default function ProductsView() {
       } else if (error?.message) {
         errorMsg = error.message;
       }
-      
+
       message.error(errorMsg);
       // Không throw error nữa, để ProductForm không show duplicate error message
       // Modal sẽ không đóng khi có lỗi

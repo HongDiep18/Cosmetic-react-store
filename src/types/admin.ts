@@ -1,39 +1,43 @@
-// Types derived from the requested database schema
+// Types derived from the unified Account schema (gộp accounts, users, shippers, roles)
 
-export interface Role {
-  RoleID: string; // UUID
-  RoleName: string;
-  CreatedAt?: string; // ISO timestamp
-  UpdatedAt?: string;
+export interface Profile {
+  fullName: string;
+  phone: string;
+  address?: string | null; // Only for User role
 }
 
 export interface Account {
-  AccountID: string; // UUID
-  Email: string;
-  PasswordHash: string;
-  RoleID?: string; // UUID
-  Status?: string;
-  PasswordResetToken?: string | null;
-  PasswordResetExpires?: string | null; // ISO timestamp
-  CreatedAt?: string;
-  UpdatedAt?: string;
+  _id: string; // AccountID (replaces AccountID)
+  email: string;
+  passwordHash?: string;
+  role: string; // "User", "Admin", "Shipper" (replaces RoleID)
+  status: string;
+  profile: Profile; // Embedded profile (replaces User/ShipperProfile)
+  passwordResetToken?: string | null;
+  passwordResetExpires?: string | null; // ISO timestamp
+  createdAt?: string;
+  updatedAt?: string;
+  // Additional fields for admin view
+  TotalOrders?: number;
+  TotalDeliveries?: number;
 }
 
+// Legacy types for backward compatibility (deprecated)
 export interface User {
-  UserID: string; // UUID
-  AccountID?: string; // UUID
-  FullName?: string;
-  Phone?: string;
-  Address?: string;
+  UserID: string; // Use Account._id instead
+  AccountID?: string; // Use Account._id instead
+  FullName?: string; // Use Account.profile.fullName instead
+  Phone?: string; // Use Account.profile.phone instead
+  Address?: string; // Use Account.profile.address instead
   CreatedAt?: string;
   UpdatedAt?: string;
 }
 
 export interface ShipperProfile {
-  ShipperID: string; // UUID
-  AccountID?: string;
-  FullName?: string;
-  Phone?: string;
+  ShipperID: string; // Use Account._id instead
+  AccountID?: string; // Use Account._id instead
+  FullName?: string; // Use Account.profile.fullName instead
+  Phone?: string; // Use Account.profile.phone instead
   CreatedAt?: string;
   UpdatedAt?: string;
 }

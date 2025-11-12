@@ -1,7 +1,7 @@
 import { OrderResponse } from '~/modules/Admin/api/order.api';
 import { useEffect, useState } from 'react';
 import { getProductById } from '~/modules/Customer/api/products.api';
-import '~/modules/Admin/css/OrderDetailPage.css'; // <-- thêm file CSS này
+import '~/modules/Admin/css/OrderDetailPage.css';
 export default function OrderDetailPage({
   selectedOrder,
   onClose,

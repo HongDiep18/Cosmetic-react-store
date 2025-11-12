@@ -23,25 +23,29 @@ export default function OrdersView() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(false);
 
-  // Load initial orders
+  // Tải đơn hàng ban đầu
   useEffect(() => {
     loadOrders();
   }, []);
 
-  // Listen for updates from shipper
+  // Lắng nghe các cập nhật từ shipper qua SSE
   useOrderUpdates((update) => {
-    // When shipper updates a delivery status, update the corresponding order
+    if (!update) return; // Kiểm tra update không rỗng
+
+    // Khi shipper cập nhật trạng thái giao hàng, cập nhật đơn hàng tương ứng
     setOrders((prevOrders) =>
-      prevOrders.map((order) =>
-        order.trackingNumber === update.trackingNumber
-          ? {
-              ...order,
-              status: update.orderStatus,
-              updateTime: update.updateTime,
-              updateBy: update.updateBy,
-            }
-          : order,
-      ),
+      prevOrders.map((order) => {
+        // Nếu tracking number khớp, cập nhật thông tin đơn hàng
+        if (order.trackingNumber === update.trackingNumber && update.trackingNumber) {
+          return {
+            ...order,
+            status: update.orderStatus || update.status || order.status,
+            updateTime: update.updateTime,
+            updateBy: update.updateBy,
+          } as Order;
+        }
+        return order;
+      }),
     );
   });
 
@@ -60,10 +64,10 @@ export default function OrdersView() {
 
   return (
     <div className='p-6'>
-      <h1 className='text-2xl font-bold mb-6'>Orders Management</h1>
+      <h1 className='text-2xl font-bold mb-6'>Quản lý Đơn hàng</h1>
 
       {loading ? (
-        <div>Loading orders...</div>
+        <div>Đang tải danh sách đơn hàng...</div>
       ) : (
         <div className='grid gap-4'>
           {orders.map((order) => (
@@ -73,21 +77,21 @@ export default function OrdersView() {
             >
               <div className='flex justify-between items-start'>
                 <div>
-                  <h3 className='font-semibold'>Order #{order.id}</h3>
+                  <h3 className='font-semibold'>Đơn hàng #{order.id}</h3>
                   <p className='text-gray-600'>{order.customerName}</p>
                   <p className='text-sm text-gray-500'>
-                    Status: <span className='font-medium'>{order.status}</span>
+                    Trạng thái: <span className='font-medium'>{order.status}</span>
                   </p>
                   {order.trackingNumber && (
-                    <p className='text-sm text-gray-500'>Tracking: {order.trackingNumber}</p>
+                    <p className='text-sm text-gray-500'>Mã theo dõi: {order.trackingNumber}</p>
                   )}
                 </div>
                 <div className='text-right'>
                   <p className='font-medium'>{order.totalAmount.toLocaleString('vi-VN')}₫</p>
                   {order.updateTime && (
                     <p className='text-xs text-gray-500'>
-                      Last updated: {new Date(order.updateTime).toLocaleString()}
-                      {order.updateBy && ` by ${order.updateBy}`}
+                      Cập nhật lần cuối: {new Date(order.updateTime).toLocaleString()}
+                      {order.updateBy && ` bởi ${order.updateBy}`}
                     </p>
                   )}
                 </div>

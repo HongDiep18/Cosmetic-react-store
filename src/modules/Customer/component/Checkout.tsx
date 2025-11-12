@@ -36,10 +36,10 @@ export default function CheckoutPage() {
       try {
         const user = await apiMe();
         setFormData({
-          FullName: user.FullName || '',
-          Phone: user.Phone || '',
-          Email: user.Email || '',
-          Address: user.Address || '',
+          FullName: user.profile?.fullName || '',
+          Phone: user.profile?.phone || '',
+          Email: user.email || '',
+          Address: user.profile?.address || '',
           Note: '',
         });
       } catch (err) {

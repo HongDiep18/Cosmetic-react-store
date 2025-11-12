@@ -130,12 +130,23 @@ export default function ProductDetailPage() {
     );
   }
 
-  const discountPercent = product.OriginalPrice
-    ? Math.round(((product.OriginalPrice - product.Price) / product.OriginalPrice) * 100)
+  const price = product.price ?? product.Price ?? 0;
+  const originalPrice = product.originalPrice ?? product.OriginalPrice ?? null;
+  const discountPercent = originalPrice
+    ? Math.round(((originalPrice - price) / originalPrice) * 100)
     : 0;
+  const stock = product.stock ?? product.Stock ?? 0;
+  const productName = product.productName || product.ProductName || '';
+  const description = product.description || product.Description || '';
+  const image = product.image || product.Image || null;
+  const rating = product.rating ?? product.Rating ?? 0;
+  const reviewCount = product.reviewCount ?? product.ReviewCount ?? 0;
+  const isNew = product.isNew ?? product.IsNew ?? false;
+  const brandName = product.brand?.name || product.BrandName || product.Brand || '';
+  const categoryName = product.category?.name || product.CategoryName || '';
 
   const handleQuantityChange = (delta: number) => {
-    setQuantity((prev) => Math.max(1, Math.min(product.Stock, prev + delta)));
+    setQuantity((prev) => Math.max(1, Math.min(stock, prev + delta)));
   };
 
   return (
@@ -147,11 +158,11 @@ export default function ProductDetailPage() {
             <div className='p-6 bg-white'>
               <div className='relative aspect-square rounded-lg bg-gray-100 overflow-hidden'>
                 <img
-                  src={product.Image || '/placeholder.png'}
-                  alt={product.ProductName}
+                  src={image || '/placeholder.png'}
+                  alt={productName}
                   className='w-full h-full object-cover'
                 />
-                {product.IsNew && (
+                {isNew && (
                   <span className='absolute top-4 left-4 bg-green-500 text-white px-2 py-1 text-sm rounded'>
                     Mới
                   </span>
@@ -167,14 +178,14 @@ export default function ProductDetailPage() {
             {/* Product Info */}
             <div className='p-6 sm:p-8'>
               <div className='mb-6'>
-                <h1 className='text-2xl font-bold text-gray-900 mb-2'>{product.ProductName}</h1>
+                <h1 className='text-2xl font-bold text-gray-900 mb-2'>{productName}</h1>
                 <div className='flex items-center gap-2 mb-4'>
                   <div className='flex items-center'>
                     {[...Array(5)].map((_, index) => (
                       <span
                         key={index}
                         className={`text-lg ${
-                          index < Math.floor(product.Rating || 0)
+                          index < Math.floor(rating)
                             ? 'text-yellow-400'
                             : 'text-gray-300'
                         }`}
@@ -184,7 +195,7 @@ export default function ProductDetailPage() {
                     ))}
                   </div>
                   <span className='text-sm text-gray-600'>
-                    ({product.ReviewCount || 0} đánh giá)
+                    ({reviewCount} đánh giá)
                   </span>
                 </div>
               </div>
@@ -193,11 +204,11 @@ export default function ProductDetailPage() {
               <div className='mb-6'>
                 <div className='flex items-baseline gap-2'>
                   <span className='text-3xl font-bold text-gray-900'>
-                    {product.Price.toLocaleString('vi-VN')}₫
+                    {price.toLocaleString('vi-VN')}₫
                   </span>
-                  {product.OriginalPrice && (
+                  {originalPrice && (
                     <span className='text-xl text-gray-500 line-through'>
-                      {product.OriginalPrice.toLocaleString('vi-VN')}₫
+                      {originalPrice.toLocaleString('vi-VN')}₫
                     </span>
                   )}
                 </div>
@@ -206,27 +217,27 @@ export default function ProductDetailPage() {
               {/* Description */}
               <div className='mb-6'>
                 <h3 className='text-sm text-gray-600 mb-2'>Mô tả sản phẩm</h3>
-                <p className='text-gray-700'>{product.Description}</p>
+                <p className='text-gray-700'>{description}</p>
               </div>
 
               {/* Product Meta */}
               <div className='space-y-3 mb-6'>
                 <div className='flex items-center'>
                   <span className='text-sm text-gray-600 w-24'>Thương hiệu:</span>
-                  <span className='text-sm font-medium'>{product.Brand}</span>
+                  <span className='text-sm font-medium'>{brandName}</span>
                 </div>
                 <div className='flex items-center'>
                   <span className='text-sm text-gray-600 w-24'>Danh mục:</span>
-                  <span className='text-sm font-medium'>{product.CategoryName}</span>
+                  <span className='text-sm font-medium'>{categoryName}</span>
                 </div>
                 <div className='flex items-center'>
                   <span className='text-sm text-gray-600 w-24'>Tình trạng:</span>
                   <span
                     className={`text-sm font-medium ${
-                      product.Stock > 0 ? 'text-green-600' : 'text-red-600'
+                      stock > 0 ? 'text-green-600' : 'text-red-600'
                     }`}
                   >
-                    {product.Stock > 0 ? `Còn ${product.Stock} sản phẩm` : 'Hết hàng'}
+                    {stock > 0 ? `Còn ${stock} sản phẩm` : 'Hết hàng'}
                   </span>
                 </div>
               </div>
@@ -246,7 +257,7 @@ export default function ProductDetailPage() {
                     <span className='w-12 text-center border-x'>{quantity}</span>
                     <button
                       onClick={() => handleQuantityChange(1)}
-                      disabled={quantity >= product.Stock}
+                      disabled={quantity >= stock}
                       className='px-3 py-1 text-gray-600 hover:bg-gray-100 disabled:opacity-50'
                     >
                       +
@@ -256,7 +267,7 @@ export default function ProductDetailPage() {
 
                 <button
                   onClick={() => addToCart(product, quantity)}
-                  disabled={product.Stock === 0}
+                  disabled={stock === 0}
                   className='w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2'
                 >
                   <span>🛒</span>
@@ -318,7 +329,7 @@ export default function ProductDetailPage() {
                   <div className='prose max-w-none'>
                     <div className='mb-8'>
                       <h3 className='text-lg font-semibold mb-4'>Thông tin chi tiết</h3>
-                      <p className='text-gray-600 leading-relaxed'>{product.Description}</p>
+                      <p className='text-gray-600 leading-relaxed'>{description}</p>
                     </div>
                     <div>
                       <h4 className='text-lg font-semibold mb-4'>Đặc điểm nổi bật</h4>
@@ -355,7 +366,7 @@ export default function ProductDetailPage() {
                                   </span>
                                 ))}
                               </div>
-                              <p className='text-gray-600'>{review.Comment}</p>
+                              {/* <p className='text-gray-600'>{review.Comment}</p> */}
                             </div>
                           </div>
                         </div>

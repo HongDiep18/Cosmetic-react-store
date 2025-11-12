@@ -104,11 +104,11 @@ export default function DeliveryList({ onSelectDelivery }: DeliveryListProps) {
   const handleStatusUpdate = async (id: string, status: DeliveryStatus) => {
     try {
       await updateDeliveryStatus(id, status);
-      // Reload deliveries after status update
+      // Tải lại danh sách đơn hàng sau khi cập nhật trạng thái
       await loadDeliveries();
     } catch (err) {
       console.error('Error updating delivery status:', err);
-      // Show error notification
+      // Hiển thị thông báo lỗi
     }
   };
 

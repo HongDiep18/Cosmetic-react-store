@@ -5,23 +5,9 @@ import { RegisterRequest } from '~/modules/Auth/api/auth.api';
 // 🔹 TYPES
 // -------------------
 
-export type AccountResponse = {
-  AccountID: string; // hoặc _id
-  UserID?: string;
-  ShipperID?: string;
-  Email: string;
-  RoleName: string;
-  RoleID: string;
-  Status: string;
-  FullName: string;
-  PasswordHash?: string;
-  Phone?: string;
-  Address?: string;
-  TotalDeliveries?: number;
-  TotalOrders?: number;
-  CreatedAt?: string;
-  UpdatedAt?: string;
-};
+import type { Account } from '~/types/admin';
+
+export type AccountResponse = Account;
 
 // -------------------
 // 🔹 API FUNCTIONS

@@ -11,10 +11,10 @@ export default function ProfilePage() {
   const [activeTab, setActiveTab] = useState(defaultTab);
   const { user } = useAuth();
   const [userData, setUserData] = useState({
-    fullName: user?.FullName || '',
-    email: user?.Email || '',
-    phone: user?.Phone || '',
-    address: user?.Address || '',
+    fullName: user?.profile?.fullName || '',
+    email: user?.email || '',
+    phone: user?.profile?.phone || '',
+    address: user?.profile?.address || '',
   });
 
   const [isEditing, setIsEditing] = useState(false);
@@ -33,10 +33,10 @@ export default function ProfilePage() {
   // Sync with authenticated user info
   useEffect(() => {
     setUserData({
-      fullName: user?.FullName || '',
-      email: user?.Email || '',
-      phone: user?.Phone || '',
-      address: user?.Address || '',
+      fullName: user?.profile?.fullName || '',
+      email: user?.email || '',
+      phone: user?.profile?.phone || '',
+      address: user?.profile?.address || '',
     });
   }, [user]);
 
@@ -246,67 +246,74 @@ export default function ProfilePage() {
                   {orders
                     .slice((currentPage - 1) * pageSize, currentPage * pageSize)
                     .map((order) => (
-                  <div key={(order as any).OrderID || (order as any)._id || (order as any).id} className='border rounded-lg bg-white'>
-                    <div className='p-6'>
-                      <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-4'>
-                        <div>
-                          <div className='text-lg font-semibold'>Đơn hàng #{(order as any).OrderID || (order as any)._id || (order as any).id}</div>
-                          <p className='text-sm text-gray-600'>
-                            Đặt ngày: {new Date((order as any).OrderDate || (order as any).CreatedAt).toLocaleDateString('vi-VN')}
-                          </p>
-                        </div>
-                        <div className='flex flex-col sm:items-end gap-2'>
-                          {getStatusBadge(String((order as any).Status || '').toLowerCase())}
-                        </div>
-                      </div>
-                    </div>
-                    <div className='px-6 pb-6 space-y-4'>
-                      <div className='space-y-3'>
-                        {order.Items.map((item: CartItem) => (
-                            <div key={item.Product.ProductID} className='flex gap-3'>
-                              <div className='w-16 h-16 rounded-md overflow-hidden bg-gray-100'>
-                                <img
-                                  src={item.Product.Image || ''}
-                                  alt={item.Product.ProductName}
-                                  className='w-full h-full object-cover'
-                                  loading='lazy'
-                                />
+                      <div
+                        key={(order as any).OrderID || (order as any)._id || (order as any).id}
+                        className='border rounded-lg bg-white'
+                      >
+                        <div className='p-6'>
+                          <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-4'>
+                            <div>
+                              <div className='text-lg font-semibold'>
+                                Đơn hàng #
+                                {(order as any).OrderID || (order as any)._id || (order as any).id}
                               </div>
-                              <div className='flex-1 min-w-0'>
-                                <p className='font-medium text-sm line-clamp-2'>
-                                  {item.Product.ProductName}
-                                </p>
-                                <p className='text-sm text-gray-600'>Số lượng: {item.Quantity}</p>
-                              </div>
-                              <div className='text-right flex-shrink-0'>
-                                <p className='font-medium text-sm'>
-                                  {(item.Product.Price * item.Quantity).toLocaleString('vi-VN')}₫
-                                </p>
-                              </div>
+                              <p className='text-sm text-gray-600'>
+                                Đặt ngày:{' '}
+                                {new Date(
+                                  (order as any).OrderDate || (order as any).CreatedAt,
+                                ).toLocaleDateString('vi-VN')}
+                              </p>
                             </div>
-                        ))}
-                      </div>
+                            <div className='flex flex-col sm:items-end gap-2'>
+                              {getStatusBadge(String((order as any).Status || '').toLowerCase())}
+                            </div>
+                          </div>
+                        </div>
+                        <div className='px-6 pb-6 space-y-4'>
+                          <div className='space-y-3'>
+                            {order.Items.map((item: CartItem) => (
+                              <div key={item.Product.ProductID} className='flex gap-3'>
+                                <div className='w-16 h-16 rounded-md overflow-hidden bg-gray-100'>
+                                  <img
+                                    src={item.Product.Image || ''}
+                                    alt={item.Product.ProductName}
+                                    className='w-full h-full object-cover'
+                                    loading='lazy'
+                                  />
+                                </div>
+                                <div className='flex-1 min-w-0'>
+                                  <p className='font-medium text-sm line-clamp-2'>
+                                    {item.Product.ProductName}
+                                  </p>
+                                  <p className='text-sm text-gray-600'>Số lượng: {item.Quantity}</p>
+                                </div>
+                                <div className='text-right flex-shrink-0'>
+                                  <p className='font-medium text-sm'>
+                                    {(item.Product.Price * item.Quantity).toLocaleString('vi-VN')}₫
+                                  </p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
 
-                      <div className='h-px bg-gray-200' />
+                          <div className='h-px bg-gray-200' />
 
-                      <div className='space-y-2'>
-                        <div className='flex justify-between font-semibold'>
-                          <span>Tổng cộng</span>
-                          <span className='text-pink-700'>
-                            {Number((order as any).TotalAmount || 0).toLocaleString('vi-VN')}₫
-                          </span>
+                          <div className='space-y-2'>
+                            <div className='flex justify-between font-semibold'>
+                              <span>Tổng cộng</span>
+                              <span className='text-pink-700'>
+                                {Number((order as any).TotalAmount || 0).toLocaleString('vi-VN')}₫
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className='bg-gray-50 rounded-lg p-4 space-y-2 text-sm'>
+                            <p className='font-medium'>Địa chỉ giao hàng</p>
+                            <p className='text-gray-600'>{(order as any).ShippingAddress}</p>
+                          </div>
                         </div>
                       </div>
-
-                      <div className='bg-gray-50 rounded-lg p-4 space-y-2 text-sm'>
-                        <p className='font-medium'>Địa chỉ giao hàng</p>
-                        <p className='text-gray-600'>
-                          {(order as any).ShippingAddress}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                    ))}
                 </>
               ) : (
                 <div className='border rounded-lg bg-white'>

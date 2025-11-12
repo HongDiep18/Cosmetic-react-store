@@ -42,7 +42,7 @@ export default function ResetPasswordPage() {
       const result = await apiResetPassword(token, password);
       setMessage(result.message);
 
-      // Redirect to login after 2 seconds
+      // Chuyển hướng tới trang đăng nhập sau 2 giây
       setTimeout(() => {
         navigate('/auth');
       }, 2000);

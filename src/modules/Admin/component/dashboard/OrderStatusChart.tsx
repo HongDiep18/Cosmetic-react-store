@@ -1,12 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import {
-  PieChart,
-  Pie,
-  Cell,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-} from 'recharts';
+import { useEffect, useState } from 'react';
+import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 
 interface StatusSummary {
   [key: string]: number;
@@ -50,19 +43,17 @@ export default function OrderStatusSummary() {
 
   return (
     <div style={{ width: '100%', height: 350 }}>
-      <h2 style={{ marginBottom: '20px', fontWeight: 'bold' }}>
-        Tổng các trạng thái đơn hàng
-      </h2>
+      <h2 style={{ marginBottom: '20px', fontWeight: 'bold' }}>Tổng các trạng thái đơn hàng</h2>
 
-      <ResponsiveContainer width="100%" height="100%">
+      <ResponsiveContainer width='100%' height='100%'>
         <PieChart>
           <Pie
             data={data}
-            cx="50%"
-            cy="50%"
+            cx='50%'
+            cy='50%'
             outerRadius={110}
-            fill="#8884d8"
-            dataKey="value"
+            fill='#8884d8'
+            dataKey='value'
             label={({ name, value }) => `${name}: ${value}`}
           >
             {data.map((_, index) => (

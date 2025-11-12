@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { mockDeliveries } from '../api/mockData';
 import DeliveryDetailModal from '../components/DeliveryDetailModal';
 import { Delivery, DeliveryStatus } from '~/types/shipper';
@@ -20,50 +20,33 @@ export default function DeliveryListView() {
     [DeliveryStatus.FAILED]: 'Thất bại',
   };
 
-  useEffect(() => {
-    // load deliveries for the active tab
-    loadDeliveries(activeStatus).catch((e) => console.warn('loadDeliveries error', e));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeStatus]);
-
   const normalizeStatus = (s: string) => {
     const lower = String(s).toLowerCase();
-    // Map API status values to DeliveryStatus enum
-    // API returns: "Delivered", "Shipped", "Processing", "Pending", "Cancelled"
+    // Ánh xạ giá trị trạng thái từ API tới DeliveryStatus enum
+    // API trả về: "Delivered", "Shipped", "Processing", "Pending", "Cancelled", "Confirmed"
     if (lower === 'delivered') return DeliveryStatus.DELIVERED;
     if (lower === 'shipped') return DeliveryStatus.IN_TRANSIT;
-    if (lower === 'processing' || lower === 'pending') return DeliveryStatus.PENDING;
+    if (lower === 'processing' || lower === 'pending' || lower === 'confirmed')
+      return DeliveryStatus.PENDING;
     if (lower === 'cancelled' || lower.includes('fail')) return DeliveryStatus.FAILED;
     if (lower.includes('in_transit') || lower.includes('transit')) return DeliveryStatus.IN_TRANSIT;
     if (lower.includes('accept')) return DeliveryStatus.ACCEPTED;
-    // Default to pending for unknown statuses
+    // Mặc định là Chờ lấy hàng cho trạng thái không xác định
     return DeliveryStatus.PENDING;
   };
 
-  async function loadDeliveries(_status: DeliveryStatus) {
+  const loadDeliveries = useCallback(async (_status: DeliveryStatus) => {
     setLoading(true);
     setError(null);
     try {
-      // Get all deliveries from API (returns array directly)
-      // Don't pass status filter - filter on frontend instead for better UX
+      // Lấy tất cả đơn hàng giao từ API (trả về mảng trực tiếp)
+      // Không truyền bộ lọc trạng thái - lọc ở frontend thay vào đó để UX tốt hơn
       const shipments = await getDeliveries();
 
-      // Convert API response format to our Delivery type
+      // Chuyển đổi định dạng phản hồi API thành loại Delivery của chúng tôi
       const map: Record<string, string> = {};
       const normalized: Delivery[] = shipments.map((it: any) => {
-        // API response format (after backend fix):
-        // {
-        //   "ShipmentID": "6900b1a0c12e61a29c18dd01",
-        //   "OrderID": "6900b1a0c12e61a29c18dd02",  // ✅ Now included
-        //   "TrackingNumber": "GHTK_10019",
-        //   "CustomerName": "Nguyễn Văn An",
-        //   "ShippingAddress": "123 Đường Nguyễn Huệ, Quận 1, TP. HCM",
-        //   "CODAmount": 0.0,
-        //   "Status": "Delivered",
-        //   "CustomerPhone": "0123456789",
-        //   "Items": [...]
-        // }
-        // Extract OrderID - this is the MongoDB _id of the order, used for status updates
+        // Trích xuất OrderID - đây là MongoDB _id của đơn hàng, được dùng để cập nhật trạng thái
         const orderId = it.OrderID || it.orderID || it.OrderId || it._id || it.id;
         const shipmentId = it.ShipmentID || it.shipmentID || it.ShipmentId;
         const trackingNumber = it.TrackingNumber || it.trackingNumber || shipmentId || orderId;
@@ -73,13 +56,13 @@ export default function DeliveryListView() {
           console.warn('⚠️ Delivery missing OrderID:', it);
         }
 
-        // Keep mapping OrderID -> ShipmentID for opening detail modal
+        // Giữ ánh xạ OrderID -> ShipmentID để mở modal chi tiết
         if (orderId && shipmentId) {
           map[String(orderId)] = String(shipmentId);
         }
 
         return {
-          id: String(orderId), // Use OrderID as primary ID for status updates
+          id: String(orderId), // Sử dụng OrderID làm ID chính cho cập nhật trạng thái
           trackingNumber,
           status: normalizeStatus(statusFromApi),
           address: it.ShippingAddress || it.address || '',
@@ -99,18 +82,57 @@ export default function DeliveryListView() {
       setOrderToShipmentMap(map);
     } catch (err: any) {
       console.error('Failed loading deliveries from API', err);
-      // Use mock data as fallback when API fails
+      // Sử dụng dữ liệu mock làm fallback khi API gặp sự cố
       setError('Lỗi tải danh sách đơn hàng: ' + (err?.message || String(err)));
       setDeliveries(mockDeliveries);
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    // Tải danh sách đơn hàng giao cho tab đang hoạt động
+    loadDeliveries(activeStatus).catch((e) => console.warn('loadDeliveries error', e));
+  }, [activeStatus, loadDeliveries]);
+
+  // Làm mới dữ liệu khi cửa sổ được focus lại hoặc tab trở nên hiển thị
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        console.log('🔄 Tab visible, refreshing deliveries...');
+        loadDeliveries(activeStatus).catch((e) => console.warn('Refresh on visibility error', e));
+      }
+    };
+
+    const handleFocus = () => {
+      console.log('🔄 Window focused, refreshing deliveries...');
+      loadDeliveries(activeStatus).catch((e) => console.warn('Refresh on focus error', e));
+    };
+
+    // Sử dụng Page Visibility API để phát hiện tab tốt hơn
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleFocus);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [activeStatus, loadDeliveries]);
+
+  // Làm mới dữ liệu định kỳ mỗi 15 giây để giữ dữ liệu đồng bộ với các cập nhật từ admin
+  useEffect(() => {
+    const interval = setInterval(() => {
+      console.log('🔄 Shipper: Periodic refresh of deliveries...');
+      loadDeliveries(activeStatus).catch((e) => console.warn('Periodic refresh error', e));
+    }, 15000); // Tải lại mỗi 15 giây (đồng bộ nhanh hơn với admin)
+
+    return () => clearInterval(interval);
+  }, [activeStatus, loadDeliveries]);
 
   const filteredDeliveries = deliveries.filter((d: Delivery) => d.status === activeStatus);
 
   const handleSelectDelivery = (id: string) => {
-    // Prefer ShipmentID for detail API if available, fallback to OrderID
+    // Ưu tiên ShipmentID cho API chi tiết nếu có, fallback sang OrderID
     const shipmentId = orderToShipmentMap[id];
     setSelectedDeliveryId(shipmentId || id);
   };
@@ -122,7 +144,7 @@ export default function DeliveryListView() {
         '../api/shipper.api'
       );
 
-      // id is the OrderID (set in loadDeliveries from API response)
+      // id là OrderID (được đặt trong loadDeliveries từ phản hồi API)
       const orderId = id;
 
       if (!orderId) {
@@ -130,30 +152,30 @@ export default function DeliveryListView() {
         return;
       }
 
-      // Map DeliveryStatus enum to backend status string
+      // Ánh xạ DeliveryStatus enum sang chuỗi trạng thái backend
       const orderStatus = mapDeliveryToOrderStatusString(newStatus);
 
       console.log(`📤 Updating order ${orderId} to status "${orderStatus}"`);
 
-      // Call backend to update order status
-      // Uses /api/shippers/deliveries/{orderId}/status endpoint
+      // Gọi backend để cập nhật trạng thái đơn hàng
+      // Sử dụng endpoint /api/shippers/deliveries/{orderId}/status
       const updated = await updateOrderStatus(orderId, orderStatus);
 
       console.log('✅ Backend response:', updated);
 
-      // Verify status was updated
+      // Xác minh rằng trạng thái đã được cập nhật
       if (!updated) {
         setError('Không nhận được phản hồi từ server. Vui lòng thử lại.');
         return;
       }
 
-      // Optimistic UI update - update the delivery status in the list
+      // Cập nhật UI tối ưu hóa - cập nhật trạng thái đơn hàng giao trong danh sách
       setDeliveries((prev) => prev.map((d) => (d.id === id ? { ...d, status: newStatus } : d)));
 
-      // Switch to the tab matching the new status
+      // Chuyển sang tab khớp với trạng thái mới
       setActiveStatus(newStatus);
 
-      // Refresh data from backend after a short delay to ensure consistency
+      // Làm mới dữ liệu từ backend sau một khoảng thời gian ngắn để đảm bảo tính nhất quán
       setTimeout(() => {
         loadDeliveries(newStatus).catch((e) => console.warn('Refresh after update failed', e));
       }, 500);
@@ -183,6 +205,31 @@ export default function DeliveryListView() {
   return (
     <div className='min-h-screen bg-gray-50'>
       <div className='max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8'>
+        {/* Header with refresh button */}
+        <div className='flex justify-between items-center mb-6'>
+          <h1 className='text-2xl font-bold text-gray-900'>Quản lý giao hàng</h1>
+          <button
+            onClick={() => loadDeliveries(activeStatus)}
+            disabled={loading}
+            className='px-4 py-2 text-sm font-medium text-white bg-pink-600 hover:bg-pink-700 rounded-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2'
+          >
+            <svg
+              className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`}
+              fill='none'
+              stroke='currentColor'
+              viewBox='0 0 24 24'
+            >
+              <path
+                strokeLinecap='round'
+                strokeLinejoin='round'
+                strokeWidth={2}
+                d='M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15'
+              />
+            </svg>
+            {loading ? 'Đang tải...' : 'Làm mới'}
+          </button>
+        </div>
+
         {/* Tab Navigation */}
         <nav className='flex space-x-4 mb-8 border-b border-gray-200'>
           {Object.entries(statusLabels).map(([status, label]) => (

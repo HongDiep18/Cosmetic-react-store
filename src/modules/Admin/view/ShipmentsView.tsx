@@ -42,7 +42,7 @@ export default function ShipmentsPage() {
   const [detailLoading, setDetailLoading] = useState<boolean>(false);
   const [detailError, setDetailError] = useState<string | null>(null);
 
-  // Modal/form state
+  // Trạng thái Modal/form
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
   const [formOrderId, setFormOrderId] = useState<string>('');
   const [formShipperId, setFormShipperId] = useState<string>('');

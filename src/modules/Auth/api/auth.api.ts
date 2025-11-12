@@ -13,18 +13,13 @@ export type RegisterRequest = {
 
 export type TokenResponse = { AccessToken: string; RefreshToken?: string | null };
 
-export type User = {
-  UserID?: string;
-  AccountID?: string;
-  Email: string;
-  FullName: string;
-  Phone?: string;
-  Address?: string;
-};
+import type { Account } from '~/types/admin';
 
-export async function apiRegister(data: RegisterRequest): Promise<User> {
+export type User = Account; // Use Account type instead
+
+export async function apiRegister(data: RegisterRequest): Promise<Account> {
   const res = await apiClient.post('/api/auth/register', data);
-  return res.data as User;
+  return res.data as Account;
 }
 
 export async function apiLogin(payload: LoginRequest): Promise<TokenResponse> {
@@ -53,9 +48,9 @@ export async function apiRefreshToken(refreshToken: string): Promise<TokenRespon
   return res.data as TokenResponse;
 }
 
-export async function apiMe(): Promise<User> {
+export async function apiMe(): Promise<Account> {
   const res = await apiClient.get('/api/auth/me');
-  return res.data as User;
+  return res.data as Account;
 }
 
 export async function apiLogout(): Promise<{ message: string }> {

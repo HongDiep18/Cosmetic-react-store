@@ -1,23 +1,85 @@
 import apiClient from '~/lib/axios';
-import type { Product } from '~/types/product';
+import type { Product, CategoryEmbedded, BrandEmbedded } from '~/types/product';
 
 type RawProduct = Record<string, any>;
 
 // Normalize any backend product shape into our frontend `Product` shape.
 // This accepts fields like `_id`, `ProductID`, `id`, `productId`, `ProductId`.
 function normalizeProduct(raw: RawProduct): Product {
-  const resolvedId = raw._id || raw.ProductID || raw.id || raw.productId || raw.ProductId || null;
+  const resolvedId = raw._id || raw.id || raw.ProductID || raw.productId || raw.ProductId || null;
 
-  // Copy raw fields, but ensure ProductID and _id are set consistently.
-  const normalized: Product & { _id?: string } = {
-    ...raw,
-    ProductID: raw.ProductID ?? resolvedId ?? '',
+  // Normalize category
+  let category: CategoryEmbedded | undefined;
+  if (raw.category) {
+    category = {
+      categoryId: raw.category.categoryId || raw.category.categoryID || '',
+      name: raw.category.name || '',
+    };
+  } else if (raw.CategoryID || raw.CategoryName) {
+    // Legacy format
+    category = {
+      categoryId: raw.CategoryID || '',
+      name: raw.CategoryName || '',
+    };
+  }
+
+  // Normalize brand
+  let brand: BrandEmbedded | null | undefined;
+  if (raw.brand) {
+    brand = {
+      brandId: raw.brand.brandId || raw.brand.brandID || '',
+      name: raw.brand.name || '',
+    };
+  } else if (raw.BrandID || raw.BrandName || raw.Brand) {
+    // Legacy format
+    brand = {
+      brandId: raw.BrandID || '',
+      name: raw.BrandName || raw.Brand || '',
+    };
+  }
+
+  // Normalize all fields - prefer new format, fallback to legacy
+  const normalized: Product = {
     _id: raw._id ?? resolvedId ?? undefined,
-    BrandID: raw.BrandID ?? raw.brandId ?? null,
-    BrandName: raw.BrandName ?? raw.brandName ?? raw.Brand ?? null,
-  } as any;
+    id: raw.id ?? resolvedId ?? undefined,
+    productName: raw.productName || raw.ProductName || '',
+    description: raw.description || raw.Description || '',
+    price: raw.price ?? raw.Price ?? 0,
+    originalPrice: raw.originalPrice ?? raw.OriginalPrice ?? null,
+    stock: raw.stock ?? raw.Stock ?? 0,
+    status: raw.status || raw.Status || 'available',
+    image: raw.image || raw.Image || null,
+    category: category || { categoryId: '', name: '' },
+    brand: brand || null,
+    rating: raw.rating ?? raw.Rating ?? 0,
+    reviewCount: raw.reviewCount ?? raw.ReviewCount ?? 0,
+    isFeatured: raw.isFeatured ?? raw.IsFeatured ?? false,
+    isNew: raw.isNew ?? raw.IsNew ?? false,
+    createdAt: raw.createdAt || raw.CreatedAt,
+    updatedAt: raw.updatedAt || raw.UpdatedAt,
+    // Legacy fields for backward compatibility
+    ProductID: resolvedId ?? '',
+    ProductName: raw.productName || raw.ProductName || '',
+    Brand: brand?.name || raw.Brand || null,
+    BrandID: brand?.brandId || raw.BrandID || null,
+    BrandName: brand?.name || raw.BrandName || null,
+    Description: raw.description || raw.Description || '',
+    Price: raw.price ?? raw.Price ?? 0,
+    OriginalPrice: raw.originalPrice ?? raw.OriginalPrice ?? null,
+    Stock: raw.stock ?? raw.Stock ?? 0,
+    Status: raw.status || raw.Status || 'available',
+    Image: raw.image || raw.Image || null,
+    CategoryID: category?.categoryId || raw.CategoryID || '',
+    CategoryName: category?.name || raw.CategoryName || null,
+    Rating: raw.rating ?? raw.Rating ?? 0,
+    ReviewCount: raw.reviewCount ?? raw.ReviewCount ?? 0,
+    IsFeatured: raw.isFeatured ?? raw.IsFeatured ?? false,
+    IsNew: raw.isNew ?? raw.IsNew ?? false,
+    CreatedAt: raw.createdAt || raw.CreatedAt,
+    UpdatedAt: raw.updatedAt || raw.UpdatedAt,
+  };
 
-  return normalized as Product;
+  return normalized;
 }
 
 export async function getProducts(): Promise<Product[]> {
@@ -140,9 +202,8 @@ export async function getProductById(id: string): Promise<Product> {
 
 export async function updateProductStock(productId: string, newStock: number) {
   try {
-    // Backend không có endpoint /stock riêng, dùng PATCH cập nhật trường Stock
-    const res = await apiClient.patch(`/api/products/${productId}`, {
-      Stock: newStock,
+    const res = await apiClient.put(`/api/products/${productId}/stock`, {
+      quantity: newStock,
     });
     console.log(`✅ Updated stock for ${productId}: ${newStock}`);
     return res.data;

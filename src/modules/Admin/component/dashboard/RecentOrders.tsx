@@ -1,13 +1,4 @@
-
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-} from 'recharts';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { useState, useEffect } from 'react';
 
 interface RevenueItem {
@@ -29,7 +20,7 @@ export default function MonthlyRevenueChart() {
 
         // Lọc chỉ lấy năm hiện tại
         const currentYearData = result.monthly_revenue.filter(
-          (item: any) => item.year === currentYear
+          (item: any) => item.year === currentYear,
         );
 
         // Định dạng lại dữ liệu để hiển thị
@@ -58,10 +49,7 @@ export default function MonthlyRevenueChart() {
       </h3>
       <div className='w-full h-64'>
         <ResponsiveContainer width='100%' height='100%'>
-          <BarChart
-            data={data}
-            margin={{ top: 20, right: 30, left: 60, bottom: 0 }}
-          >
+          <BarChart data={data} margin={{ top: 20, right: 30, left: 60, bottom: 0 }}>
             <CartesianGrid strokeDasharray='3 3' stroke='#e0e0e0' />
             <XAxis dataKey='month' />
             <YAxis

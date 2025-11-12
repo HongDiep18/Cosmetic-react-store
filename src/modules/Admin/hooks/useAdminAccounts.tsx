@@ -31,7 +31,7 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
     setError(null);
     try {
       const res = await apiGetAccounts();
-      const filtered = res.filter((acc) => acc.RoleName === 'User');
+      const filtered = res.filter((acc) => acc.role === 'User');
       setCustomers(filtered);
     } catch (e: any) {
       console.error('❌ Lỗi tải customers:', e);
@@ -46,7 +46,7 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
     setError(null);
     try {
       const res = await apiGetAccounts();
-      const filtered = res.filter((acc) => acc.RoleName === 'Shipper');
+      const filtered = res.filter((acc) => acc.role === 'Shipper');
       setShippers(filtered);
     } catch (e: any) {
       console.error('❌ Lỗi tải shippers:', e);

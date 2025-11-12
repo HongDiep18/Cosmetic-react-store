@@ -8,11 +8,11 @@ export function ShipperHeader() {
   const handleLogout = async () => {
     try {
       await logout();
-      // Redirect to auth login/register page
+      // Chuyển hướng tới trang đăng nhập/đăng ký
       navigate('/auth');
     } catch (error) {
       console.error('Logout failed:', error);
-      // Still redirect even if logout fails
+      // Vẫn chuyển hướng ngay cả khi đăng xuất thất bại
       navigate('/auth');
     }
   };
