@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { getMyOrdersHydrated } from '~/modules/Customer/api/orders.api';
 import type { Order, CartItem } from '~/types/product';
 import { useAuth } from '~/modules/Auth/hooks/useAuth';
@@ -74,28 +75,27 @@ export default function ProfilePage() {
   };
 
   const getStatusBadge = (status: string) => {
-    const statusConfig: Record<string, string> = {
-      pending: 'Chờ xác nhận',
-      processing: 'Đang xử lý',
-      shipped: 'Đang giao',
-      delivered: 'Đã giao',
-      cancelled: 'Đã hủy',
+    const statusConfig: Record<string, { label: string; className: string }> = {
+      pending: { label: 'Đã đặt', className: 'bg-yellow-100 text-yellow-800' },
+      confirmed: { label: 'Đã xác nhận', className: 'bg-purple-100 text-purple-800' },
+      processing: { label: 'Đang xử lý', className: 'bg-blue-100 text-blue-800' },
+      shipped: { label: 'Đã giao cho vận chuyển', className: 'bg-pink-100 text-pink-800' },
+      delivered: { label: 'Đã giao', className: 'bg-green-100 text-green-800' },
+      cancelled: { label: 'Đã hủy', className: 'bg-red-100 text-red-800' },
+    };
+    const statusLower = status.toLowerCase();
+    const config = statusConfig[statusLower] || {
+      label: 'Đã đặt',
+      className: 'bg-gray-100 text-gray-800',
     };
     return (
-      <span className='inline-block text-xs px-2 py-0.5 rounded bg-gray-100'>
-        {statusConfig[status] || 'Chờ xác nhận'}
+      <span className={`inline-block text-xs px-2 py-0.5 rounded ${config.className}`}>
+        {config.label}
       </span>
     );
   };
 
-  const getDeliveryStatusText = (status: string) => {
-    const statusText = {
-      preparing: 'Đang chuẩn bị hàng',
-      in_transit: 'Đang vận chuyển',
-      delivered: 'Đã giao hàng',
-    };
-    return statusText[status as keyof typeof statusText] || status;
-  };
+  // Delivery status helper removed (unused)
 
   return (
     <div className='min-h-screen py-8 bg-gray-50'>
@@ -246,9 +246,12 @@ export default function ProfilePage() {
                   {orders
                     .slice((currentPage - 1) * pageSize, currentPage * pageSize)
                     .map((order) => (
-                      <div
+                      <Link
+                        to={`/orders/${
+                          (order as any).OrderID || (order as any)._id || (order as any).id
+                        }`}
                         key={(order as any).OrderID || (order as any)._id || (order as any).id}
-                        className='border rounded-lg bg-white'
+                        className='block border rounded-lg bg-white hover:shadow-md transition'
                       >
                         <div className='p-6'>
                           <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-4'>
@@ -289,7 +292,10 @@ export default function ProfilePage() {
                                 </div>
                                 <div className='text-right flex-shrink-0'>
                                   <p className='font-medium text-sm'>
-                                    {(item.Product.Price * item.Quantity).toLocaleString('vi-VN')}₫
+                                    {(
+                                      ((item.Product?.Price ?? 0) as number) * item.Quantity
+                                    ).toLocaleString('vi-VN')}
+                                    ₫
                                   </p>
                                 </div>
                               </div>
@@ -312,7 +318,7 @@ export default function ProfilePage() {
                             <p className='text-gray-600'>{(order as any).ShippingAddress}</p>
                           </div>
                         </div>
-                      </div>
+                      </Link>
                     ))}
                 </>
               ) : (

@@ -129,7 +129,25 @@ export default function DeliveryListView() {
     return () => clearInterval(interval);
   }, [activeStatus, loadDeliveries]);
 
-  const filteredDeliveries = deliveries.filter((d: Delivery) => d.status === activeStatus);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  // Filter by customer name, order id or tracking/shipment id - search across ALL deliveries
+  const searchedDeliveries = (() => {
+    const q = String(searchTerm || '')
+      .trim()
+      .toLowerCase();
+    if (!q) {
+      // If no search term, show only current status
+      return deliveries.filter((d: Delivery) => d.status === activeStatus);
+    }
+    // If search term exists, search across ALL deliveries regardless of status
+    return deliveries.filter((d) => {
+      const name = String(d.customerName || '').toLowerCase();
+      const tracking = String(d.trackingNumber || '').toLowerCase();
+      const id = String(d.id || '').toLowerCase();
+      return name.includes(q) || tracking.includes(q) || id.includes(q);
+    });
+  })();
 
   const handleSelectDelivery = (id: string) => {
     // Ưu tiên ShipmentID cho API chi tiết nếu có, fallback sang OrderID
@@ -251,17 +269,46 @@ export default function DeliveryListView() {
         {error && (
           <div className='mb-4 rounded-md bg-red-50 p-3 text-sm text-red-700'>Lỗi: {error}</div>
         )}
+        {/* Search bar */}
+        <div className='mb-6'>
+          <label htmlFor='shipper-search' className='sr-only'>
+            Tìm kiếm
+          </label>
+          <div className='relative max-w-md'>
+            <input
+              id='shipper-search'
+              type='search'
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder='Tìm theo tên khách hàng, mã đơn hàng hoặc mã vận đơn...'
+              className='block w-full pl-10 pr-28 py-2 border border-gray-200 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-pink-500'
+            />
+            <div className='absolute left-3 top-1/2 -translate-y-1/2 text-gray-400'>🔍</div>
+            <div className='absolute right-2 top-1/2 -translate-y-1/2 flex gap-2'>
+              {searchTerm && (
+                <button
+                  onClick={() => setSearchTerm('')}
+                  className='px-3 py-1 text-sm bg-gray-100 rounded-md hover:bg-gray-200'
+                  aria-label='Clear search'
+                >
+                  Xóa
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
         <div className='space-y-4'>
           {loading ? (
             <div className='text-center py-12'>
               <p className='text-gray-500'>Đang tải danh sách...</p>
             </div>
-          ) : filteredDeliveries.length === 0 ? (
+          ) : searchedDeliveries.length === 0 ? (
             <div className='text-center py-12'>
               <p className='text-gray-500'>Không có đơn hàng nào</p>
             </div>
           ) : (
-            filteredDeliveries.map((delivery) => (
+            searchedDeliveries.map((delivery) => (
               <div
                 key={delivery.id}
                 className='bg-white rounded-lg shadow p-6 hover:shadow-md transition-shadow'

@@ -120,21 +120,58 @@ export const getAllShippers = async (): Promise<ShipperOut[]> => {
     'http://localhost:8000/api/shippers/list-shippers/',
     '/api/shippers/list-shippers',
     '/shippers/list-shippers',
-    '/api/shippers',
-    '/shippers',
   ];
   let lastError: any = null;
+
   for (const url of candidates) {
     try {
+      console.debug('[shipments.api] Trying to fetch shippers from:', url);
       const response = await axiosInstance.get(url);
       console.debug('[shipments.api] GET shippers success:', url);
-      return response.data;
+      console.debug('[shipments.api] Response status:', response.status);
+      console.debug('[shipments.api] Raw response.data:', response.data);
+      console.debug('[shipments.api] response.data type:', typeof response.data);
+      console.debug('[shipments.api] response.data isArray:', Array.isArray(response.data));
+
+      // Handle different response formats
+      let data: any[] = [];
+      if (Array.isArray(response.data)) {
+        data = response.data;
+      } else if (response.data && Array.isArray(response.data.data)) {
+        data = response.data.data;
+      } else if (response.data && response.data.value && Array.isArray(response.data.value)) {
+        data = response.data.value;
+      }
+
+      console.debug('[shipments.api] Processed shippers array with length:', data.length);
+      if (data.length > 0) {
+        console.debug('[shipments.api] First shipper sample:', JSON.stringify(data[0], null, 2));
+      }
+
+      return data;
     } catch (err: any) {
+      console.error(`[shipments.api] Failed to fetch from ${url}:`, {
+        status: err?.response?.status,
+        statusText: err?.response?.statusText,
+        data: err?.response?.data,
+        message: err?.message,
+      });
       lastError = err;
-      if (err?.response?.status && err.response.status !== 404) throw err;
+      // Only continue to next URL if it's a 404, otherwise throw immediately
+      if (err?.response?.status && err.response.status !== 404) {
+        throw err;
+      }
     }
   }
-  throw lastError || new Error('Could not fetch shippers list');
+
+  // If we get here, all URLs failed
+  const errorMessage =
+    lastError?.response?.data?.detail ||
+    lastError?.response?.data?.message ||
+    lastError?.message ||
+    'Could not fetch shippers list';
+  console.error('[shipments.api] All URLs failed. Last error:', errorMessage);
+  throw new Error(errorMessage);
 };
 
 // Get all orders
@@ -187,12 +224,22 @@ export const deleteShipment = async (id: string): Promise<void> => {
   await axiosInstance.delete(`/api/shipments/${id}`);
 };
 
-// Get orders ready for shipment
+// Get orders ready for shipment (only Confirmed status)
 export const getOrdersReadyForShipment = async (): Promise<OrderOut[]> => {
   try {
+    // Fetch orders and filter for Confirmed status only
     const response = await axiosInstance.get('http://localhost:8000/api/orders/ready-for-shipment');
     console.debug('[shipments.api] GET orders ready for shipment:', response.data);
-    return response.data;
+
+    // Ensure we only return orders with Status = 'Confirmed'
+    const orders = Array.isArray(response.data) ? response.data : [];
+    const confirmedOrders = orders.filter((order: any) => {
+      const status = (order.Status ?? '').toString().trim();
+      return status === 'Confirmed';
+    });
+
+    console.debug('[shipments.api] Filtered Confirmed orders:', confirmedOrders.length);
+    return confirmedOrders;
   } catch (err) {
     console.error('[shipments.api] Failed to get orders ready for shipment:', err);
     throw err;

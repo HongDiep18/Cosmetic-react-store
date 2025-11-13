@@ -75,10 +75,11 @@ export default function OrdersPage() {
   const stats = {
     total: orders.length,
     pending: orders.filter((o) => o.Status === 'Pending').length,
+    confirmed: orders.filter((o) => o.Status === 'Confirmed').length,
     processing: orders.filter((o) => o.Status === 'Processing').length,
     shipped: orders.filter((o) => o.Status === 'Shipped').length,
     delivered: orders.filter((o) => o.Status === 'Delivered').length,
-    failed: orders.filter((o) => o.Status === 'Failed').length,
+    cancelled: orders.filter((o) => o.Status === 'Cancelled').length,
     totalRevenue: orders.reduce((sum, o) => sum + (o.TotalAmount || 0), 0),
   };
 
@@ -165,13 +166,12 @@ export default function OrdersPage() {
   const totalPages = Math.ceil(filteredOrders.length / itemsPerPage);
 
   const statusActions: Record<string, string[]> = {
-    Pending: ['Confirmed', 'Cancelled'],
-    Confirmed: ['Processing', 'Cancelled'],
-    Processing: ['Shipped', 'Cancelled'],
-    Shipped: ['Delivered', 'Failed'],
-    Failed: ['Pending'], // thử giao lại
-    Delivered: [],
-    Cancelled: [],
+    Pending: ['Confirmed', 'Cancelled'], // Đã đặt -> Đã xác nhận hoặc Đã hủy
+    Confirmed: ['Processing', 'Cancelled'], // Đã xác nhận -> Đang xử lý hoặc Đã hủy
+    Processing: ['Shipped', 'Cancelled'], // Đang xử lý -> Đã giao cho vận chuyển hoặc Đã hủy
+    Shipped: ['Delivered', 'Cancelled'], // Đã giao cho vận chuyển -> Đã giao hoặc Đã hủy
+    Delivered: [], // Final state - Đã giao
+    Cancelled: [], // Final state - Đã hủy
   };
 
   useEffect(() => {
@@ -254,20 +254,18 @@ export default function OrdersPage() {
 
   const getStatusColor = (status?: string) => {
     switch (status) {
-      case 'Pending':
+      case 'Pending': // Đã đặt
         return 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200';
-      case 'Processing':
-        return 'bg-blue-100 text-blue-800 hover:bg-blue-200';
-      case 'Shipped':
-        return 'bg-pink-100 text-pink-800 hover:bg-pink-200';
-      case 'Delivered':
-        return 'bg-green-100 text-green-800 hover:bg-green-200';
-      case 'Cancelled':
-        return 'bg-red-100 text-red-800 hover:bg-red-200';
-      case 'Failed':
-        return 'bg-black text-white hover:bg-gray-800';
-      case 'Confirmed':
+      case 'Confirmed': // Đã xác nhận
         return 'bg-purple-100 text-purple-800 hover:bg-purple-200';
+      case 'Processing': // Đang xử lý
+        return 'bg-blue-100 text-blue-800 hover:bg-blue-200';
+      case 'Shipped': // Đã giao cho vận chuyển
+        return 'bg-pink-100 text-pink-800 hover:bg-pink-200';
+      case 'Delivered': // Đã giao
+        return 'bg-green-100 text-green-800 hover:bg-green-200';
+      case 'Cancelled': // Đã hủy
+        return 'bg-red-100 text-red-800 hover:bg-red-200';
       default:
         return 'bg-gray-100 text-gray-800 hover:bg-gray-200';
     }
@@ -293,32 +291,36 @@ export default function OrdersPage() {
         <p className='text-foreground-muted mt-2'>Quản lý và theo dõi tất cả các đơn hàng</p>
       </div>
 
-      <div className='grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4'>
+      <div className='grid grid-cols-1 md:grid-cols-3 lg:grid-cols-7 gap-4'>
         <div className='bg-surface border border-border rounded-lg p-4'>
           <p className='text-foreground-muted text-sm'>Tổng đơn hàng</p>
           <p className='text-2xl font-bold text-foreground mt-2'>{stats.total}</p>
         </div>
         <div className='bg-surface border border-border rounded-lg p-4'>
-          <p className='text-foreground-muted text-sm'>Chờ xử lý</p>
+          <p className='text-foreground-muted text-sm'>Đã đặt</p>
           <p className='text-2xl font-bold text-warning mt-2'>{stats.pending}</p>
+        </div>
+        <div className='bg-surface border border-border rounded-lg p-4'>
+          <p className='text-foreground-muted text-sm'>Đã xác nhận</p>
+          <p className='text-2xl font-bold text-purple-600 mt-2'>{stats.confirmed}</p>
         </div>
         <div className='bg-surface border border-border rounded-lg p-4'>
           <p className='text-foreground-muted text-sm'>Đang xử lý</p>
           <p className='text-2xl font-bold text-primary mt-2'>{stats.processing}</p>
         </div>
         <div className='bg-surface border border-border rounded-lg p-4'>
-          <p className='text-foreground-muted text-sm'>Đang giao</p>
-          <p className='text-2xl font-bold text-primary mt-2'>{stats.shipped}</p>
-        </div>
-        <div className='bg-surface border border-border rounded-lg p-4'>
-          <p className='text-foreground-muted text-sm'>Giao hàng thất bại</p>
-          <p className='text-2xl font-bold text-primary mt-2'>{stats.failed}</p>
+          <p className='text-foreground-muted text-sm'>Đã giao cho vận chuyển</p>
+          <p className='text-2xl font-bold text-pink-600 mt-2'>{stats.shipped}</p>
         </div>
         <div className='bg-surface border border-border rounded-lg p-4'>
           <p className='text-foreground-muted text-sm'>Đã giao</p>
           <p className='text-2xl font-bold text-success mt-2'>{stats.delivered}</p>
         </div>
         <div className='bg-surface border border-border rounded-lg p-4'>
+          <p className='text-foreground-muted text-sm'>Đã hủy</p>
+          <p className='text-2xl font-bold text-red-600 mt-2'>{stats.cancelled}</p>
+        </div>
+        <div className='bg-surface border border-border rounded-lg p-4 col-span-full'>
           <p className='text-foreground-muted text-sm'>Doanh thu</p>
           <p className='text-2xl font-bold text-foreground mt-2'>
             ₫{(stats.totalRevenue / 1000000).toFixed(1)}M
@@ -341,12 +343,12 @@ export default function OrdersPage() {
             className='px-4 py-2 bg-surface-light border border-border rounded text-foreground focus:outline-none focus:border-primary'
           >
             <option value='all'>Tất cả trạng thái</option>
-            <option value='Pending'>Chờ xử lý</option>
+            <option value='Pending'>Đã đặt</option>
+            <option value='Confirmed'>Đã xác nhận</option>
             <option value='Processing'>Đang xử lý</option>
-            <option value='Shipped'>Đang giao</option>
+            <option value='Shipped'>Đã giao cho vận chuyển</option>
             <option value='Delivered'>Đã giao</option>
-            <option value='Failed'>Giao hàng thất bại</option>
-            <option value='Cancelled'>Bị hủy</option>
+            <option value='Cancelled'>Đã hủy</option>
           </select>
           <select
             aria-label='sắp xếp theo tiền'

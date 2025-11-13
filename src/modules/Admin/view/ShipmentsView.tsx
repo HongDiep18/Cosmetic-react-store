@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect, useCallback } from 'react';
+
 import Table from '../shared/Table';
 import Button from '../shared/Button';
 import Input from '../shared/Input';
@@ -17,7 +18,6 @@ import {
   type ShipperOut,
   createShipment,
   type ShipmentCreate,
-  getOrdersReadyForShipment,
 } from '../api/shipments.api';
 
 export default function ShipmentsPage() {
@@ -35,7 +35,7 @@ export default function ShipmentsPage() {
   const [shipments, setShipments] = useState<ShipmentOut[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [orders, setOrders] = useState<OrderOut[]>([]);
+
   const [shippersApi, setShippersApi] = useState<ShipperOut[]>([]);
   const [selectedShipment, setSelectedShipment] = useState<ShipmentOut | null>(null);
   const [showDetailModal, setShowDetailModal] = useState<boolean>(false);
@@ -47,10 +47,12 @@ export default function ShipmentsPage() {
   const [formOrderId, setFormOrderId] = useState<string>('');
   const [formShipperId, setFormShipperId] = useState<string>('');
   const [formTrackingNumber, setFormTrackingNumber] = useState<string>('');
-  const [formStatus, setFormStatus] = useState<ShipmentStatus>(ShipmentStatus.PENDING);
+  const [formStatus, setFormStatus] = useState<ShipmentStatus>(ShipmentStatus.PROCESSING);
   const [formEstimatedDate, setFormEstimatedDate] = useState<string>('');
   const [creating, setCreating] = useState<boolean>(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [formSuccess, setFormSuccess] = useState<string | null>(null);
+  const [orderSearchTerm, setOrderSearchTerm] = useState<string>('');
 
   const fetchAllData = useCallback(async () => {
     setLoading(true);
@@ -87,8 +89,25 @@ export default function ShipmentsPage() {
             console.debug(
               '[ShipmentsView] fetched shipments via fetch()',
               (data as any)?.length ?? 0,
+              'raw data:',
+              data,
             );
-            setShipments(data as ShipmentOut[]);
+            // Normalize shipments data to ensure ShipperName is included
+            const normalized = (Array.isArray(data) ? data : []).map((s: any) => ({
+              ShipmentID: s.ShipmentID ?? s._id ?? '',
+              OrderID: s.OrderID ?? '',
+              ShipperID: s.ShipperID ?? '',
+              ShipperName: s.ShipperName || 'N/A',
+              TrackingNumber: s.TrackingNumber ?? '',
+              Status: s.Status ?? 'Pending',
+              ShipmentDate: s.ShipmentDate ?? '',
+              EstimatedDeliveryDate: s.EstimatedDeliveryDate ?? '',
+              ActualDeliveryDate: s.ActualDeliveryDate ?? null,
+              CreatedAt: s.CreatedAt ?? '',
+              UpdatedAt: s.UpdatedAt ?? '',
+            }));
+            console.debug('[ShipmentsView] normalized shipments:', normalized);
+            setShipments(normalized as ShipmentOut[]);
           } else {
             console.warn('[ShipmentsView] fetch() returned', raw.status, raw.statusText);
             // fallback to axios candidate resolver
@@ -132,7 +151,6 @@ export default function ShipmentsPage() {
             Status: (o.Status ?? '').toString().trim(),
           } as OrderOut;
         });
-        setOrders(normalized);
         console.debug('[ShipmentsView] normalized orders full data:', normalized);
       } catch (oErr: any) {
         console.error(
@@ -141,21 +159,127 @@ export default function ShipmentsPage() {
           oErr?.response?.status ?? '',
           oErr?.response?.data ?? oErr.message ?? oErr,
         );
-        // don't overwrite a more specific shipments error
-        if (!error) setError('Không thể tải danh sách đơn hàng');
+        setError('Không thể tải danh sách đơn hàng');
       }
 
       try {
+        console.debug('[ShipmentsView] Fetching shippers...');
         const shippersData = await getAllShippers();
-        setShippersApi(shippersData as ShipperOut[]);
+        console.debug('[ShipmentsView] Raw shippers data:', shippersData);
+        console.debug('[ShipmentsView] Raw shippers data type:', typeof shippersData);
+        console.debug('[ShipmentsView] Raw shippers data isArray:', Array.isArray(shippersData));
+
+        // Normalize shippers data - handle array or wrapped object
+        let normalized: ShipperOut[] = [];
+        const dataArray = Array.isArray(shippersData)
+          ? shippersData
+          : (shippersData as any)?.data && Array.isArray((shippersData as any).data)
+          ? (shippersData as any).data
+          : [];
+
+        console.debug('[ShipmentsView] Processing dataArray with length:', dataArray.length);
+
+        if (dataArray.length === 0) {
+          console.warn('[ShipmentsView] ⚠️ No shippers found in response');
+          setShippersApi([]);
+        } else {
+          normalized = dataArray
+            .map((s: any, index: number) => {
+              console.debug(`[ShipmentsView] Processing shipper ${index}:`, {
+                keys: Object.keys(s),
+                _id: s._id,
+                id: s.id,
+                profile: s.profile,
+                email: s.email,
+              });
+
+              // Extract ID - backend returns _id as string, fallback to email
+              let shipperId: any = null;
+
+              // Backend returns _id as string (from routes.py line 81)
+              if (s._id) {
+                shipperId = typeof s._id === 'string' ? s._id : String(s._id);
+              } else if (s.id) {
+                shipperId = typeof s.id === 'string' ? s.id : String(s.id);
+              } else if (s.ShipperID) {
+                shipperId = String(s.ShipperID);
+              } else if (s.AccountID) {
+                shipperId = String(s.AccountID);
+              } else if (s.email) {
+                // Fallback to email if no _id is returned from backend
+                shipperId = s.email;
+                console.warn(
+                  `[ShipmentsView] ⚠️ Shipper ${index} (${s.email}) has no _id field, using email as ID instead`,
+                );
+              }
+
+              // Convert to string and ensure it's not empty
+              const idString = shipperId ? String(shipperId).trim() : '';
+
+              if (!idString) {
+                console.warn(
+                  `[ShipmentsView] ⚠️ Shipper ${index} has no valid ID! Full object:`,
+                  JSON.stringify(s, null, 2),
+                );
+                return null; // Return null to filter out later
+              }
+
+              // Extract fullName from profile object (backend returns profile: {fullName, phone})
+              // Backend structure: profile: {fullName: string, phone: string}
+              const fullName =
+                (s.profile && typeof s.profile === 'object' && s.profile.fullName) ||
+                s.fullName ||
+                s.FullName ||
+                s.name ||
+                'Unknown';
+
+              const phone =
+                (s.profile && typeof s.profile === 'object' && s.profile.phone) ||
+                s.phone ||
+                s.Phone ||
+                '';
+
+              const normalizedItem = {
+                _id: idString,
+                fullName: fullName,
+                phone: phone,
+                CreatedAt: s.createdAt ?? s.CreatedAt ?? '',
+                UpdatedAt: s.updatedAt ?? s.UpdatedAt ?? '',
+              };
+
+              console.debug(`[ShipmentsView] Normalized shipper ${index}:`, {
+                _id: normalizedItem._id,
+                fullName: normalizedItem.fullName,
+                phone: normalizedItem.phone,
+              });
+              return normalizedItem;
+            })
+            .filter((item: any) => item !== null) as ShipperOut[]; // Filter out shippers without valid IDs
+
+          console.debug('[ShipmentsView] Normalized shippers count:', normalized.length);
+          console.debug(
+            '[ShipmentsView] Normalized shippers IDs:',
+            normalized.map((s: any) => s._id),
+          );
+          setShippersApi(normalized);
+        }
       } catch (shErr: any) {
-        console.error(
-          '[ShipmentsView] failed to load shippers',
-          shErr?.response?.config?.url ?? '',
-          shErr?.response?.status ?? '',
-          shErr?.response?.data ?? shErr.message ?? shErr,
-        );
-        if (!error) setError('Không thể tải danh sách shipper');
+        console.error('[ShipmentsView] Failed to load shippers:', {
+          url: shErr?.response?.config?.url ?? 'unknown',
+          status: shErr?.response?.status ?? 'unknown',
+          statusText: shErr?.response?.statusText ?? 'unknown',
+          data: shErr?.response?.data ?? 'no data',
+          message: shErr?.message ?? 'unknown error',
+          stack: shErr?.stack,
+        });
+
+        const errorMessage =
+          shErr?.response?.data?.detail ||
+          shErr?.response?.data?.message ||
+          shErr?.message ||
+          'Không thể tải danh sách shipper';
+        setError(errorMessage);
+        setShippersApi([]); // Set empty array on error
       }
     } catch (err) {
       console.error('Error fetching shipments or stats:', err);
@@ -199,8 +323,30 @@ export default function ShipmentsPage() {
       const data = await getShipment(String(id));
       const shipment = data as ShipmentOut;
       setSelectedShipment(shipment);
-      setEditStatus((shipment.Status as ShipmentStatus) || ShipmentStatus.PENDING);
-      setEditShipperId(shipment.ShipperID || '');
+
+      // Normalize status to ensure it matches enum values
+      const statusStr = String(shipment.Status || '').trim();
+      let normalizedStatus: ShipmentStatus = ShipmentStatus.PENDING;
+      if (statusStr === 'Pending' || statusStr === ShipmentStatus.PENDING) {
+        normalizedStatus = ShipmentStatus.PENDING;
+      } else if (statusStr === 'Processing' || statusStr === ShipmentStatus.PROCESSING) {
+        normalizedStatus = ShipmentStatus.PROCESSING;
+      } else if (statusStr === 'Shipped' || statusStr === ShipmentStatus.SHIPPED) {
+        normalizedStatus = ShipmentStatus.SHIPPED;
+      } else if (statusStr === 'Delivered' || statusStr === ShipmentStatus.DELIVERED) {
+        normalizedStatus = ShipmentStatus.DELIVERED;
+      } else if (statusStr === 'Cancelled' || statusStr === ShipmentStatus.CANCELLED) {
+        normalizedStatus = ShipmentStatus.CANCELLED;
+      }
+
+      console.log(
+        '🔍 Setting editStatus:',
+        normalizedStatus,
+        'from shipment.Status:',
+        shipment.Status,
+      );
+      setEditStatus(normalizedStatus);
+      setEditShipperId(String(shipment.ShipperID || ''));
       setShowEditModal(true);
     } catch (err) {
       console.error('Error loading shipment for edit:', err);
@@ -244,30 +390,67 @@ export default function ShipmentsPage() {
   // Function to fetch orders ready for shipment
   const fetchReadyOrders = useCallback(async () => {
     try {
-      const data = await getOrdersReadyForShipment();
-      console.debug('[ShipmentsView] Orders ready for shipment:', data);
-      setReadyOrders(data);
+      // Lấy tất cả đơn hàng thay vì dùng ready-for-shipment endpoint
+      const allOrders = await getAllOrders();
+      console.debug('[ShipmentsView] All orders fetched:', allOrders);
+
+      // Normalize orders data
+      const normalizedOrders = (Array.isArray(allOrders) ? allOrders : []).map((o: any) => {
+        const orderId = o.OrderID ?? o.OrderId ?? o.id ?? o._id ?? '';
+        const status = (o.Status ?? '').toString().trim();
+        return {
+          ...o,
+          OrderID: String(orderId),
+          Status: status,
+        } as OrderOut;
+      });
+
+      console.debug('[ShipmentsView] Normalized orders:', normalizedOrders);
+
+      // Lấy danh sách OrderID đã có shipment để loại bỏ
+      const ordersWithShipment = new Set(
+        shipments.map((s) => String(s.OrderID ?? '').trim()).filter((id) => id),
+      );
+      console.debug('[ShipmentsView] Orders with shipment:', Array.from(ordersWithShipment));
+
+      // Filter: chỉ lấy đơn hàng có Status = 'Confirmed' (case-insensitive) và chưa có shipment
+      const confirmedOrders = normalizedOrders.filter((o: OrderOut) => {
+        const orderId = String(o.OrderID ?? '').trim();
+        const status = (o.Status ?? '').toString().trim();
+        const isConfirmed = status.toLowerCase() === 'confirmed';
+        const hasNoShipment = !ordersWithShipment.has(orderId);
+
+        console.debug(
+          `[ShipmentsView] Order ${orderId}: status="${status}", isConfirmed=${isConfirmed}, hasNoShipment=${hasNoShipment}`,
+        );
+
+        return orderId && isConfirmed && hasNoShipment;
+      });
+
+      console.debug('[ShipmentsView] Confirmed orders ready for shipment:', confirmedOrders);
+      setReadyOrders(confirmedOrders);
     } catch (err) {
       console.error('[ShipmentsView] Failed to fetch ready orders:', err);
       setError('Không thể tải danh sách đơn hàng chờ vận chuyển');
+      setReadyOrders([]);
     }
-  }, []);
+  }, [shipments]);
 
   // Load ready orders when create modal opens
   useEffect(() => {
     if (showCreateModal) {
       fetchReadyOrders();
-    }
-  }, [showCreateModal, fetchReadyOrders]);
 
-  // Candidate orders must have Status = "Pending" or "Processing" and a usable OrderID
-  const candidateOrders: OrderOut[] = (readyOrders || [])
-    .map((o: any) => {
-      const orderId = o.OrderID ?? o.OrderId ?? o._id ?? o.id ?? '';
-      const status = (o.Status ?? '').toString().trim();
-      return { ...o, OrderID: String(orderId), Status: status } as OrderOut;
-    })
-    .filter((o: OrderOut) => o.OrderID && (o.Status === 'Pending' || o.Status === 'Processing'));
+      // Also ensure shippersApi is loaded
+      if (shippersApi.length === 0) {
+        console.warn('[ShipmentsView] shippersApi is empty, fetching all data again...');
+        void fetchAllData();
+      }
+    }
+  }, [showCreateModal, fetchReadyOrders, fetchAllData, shippersApi.length]);
+
+  // Candidate orders - đã được filter ở fetchReadyOrders
+  const candidateOrders: OrderOut[] = readyOrders || [];
 
   const columns = [
     { key: 'ShipmentID', label: 'Mã vận đơn' },
@@ -290,7 +473,21 @@ export default function ShipmentsPage() {
           <h1 className='text-3xl font-bold text-foreground'>Quản lý Giao hàng</h1>
           <p className='text-foreground-muted mt-2'>Theo dõi và quản lý các vận đơn</p>
         </div>
-        <Button variant='primary' onClick={() => setShowCreateModal(true)}>
+        <Button
+          variant='primary'
+          onClick={() => {
+            setShowCreateModal(true);
+            // Reset form when opening modal
+            setFormOrderId('');
+            setFormShipperId('');
+            setFormTrackingNumber('');
+            setFormStatus(ShipmentStatus.PROCESSING);
+            setFormEstimatedDate('');
+            setOrderSearchTerm('');
+            setFormError(null);
+            setFormSuccess(null);
+          }}
+        >
           + Tạo vận đơn
         </Button>
       </div>
@@ -488,14 +685,18 @@ export default function ShipmentsPage() {
                 <div className='text-sm text-foreground-muted'>Trạng thái</div>
                 <select
                   value={editStatus}
-                  onChange={(e) => setEditStatus(e.target.value as ShipmentStatus)}
-                  className='w-full mt-1 px-3 py-2 bg-surface-light border border-border rounded'
+                  onChange={(e) => {
+                    const selectedValue = e.target.value as ShipmentStatus;
+                    console.log('🔍 Edit selected status:', selectedValue);
+                    setEditStatus(selectedValue);
+                  }}
+                  className='w-full mt-1 px-3 py-2 bg-surface-light border border-border rounded focus:outline-none focus:border-primary'
                 >
-                  <option value='Pending'>Chờ xử lý</option>
-                  <option value='Processing'>Đang xử lý</option>
-                  <option value='Shipped'>Đang giao</option>
-                  <option value='Delivered'>Đã giao</option>
-                  <option value='Cancelled'>Đã hủy</option>
+                  <option value={ShipmentStatus.PENDING}>Chờ xử lý</option>
+                  <option value={ShipmentStatus.PROCESSING}>Đang xử lý</option>
+                  <option value={ShipmentStatus.SHIPPED}>Đang giao</option>
+                  <option value={ShipmentStatus.DELIVERED}>Đã giao</option>
+                  <option value={ShipmentStatus.CANCELLED}>Đã hủy</option>
                 </select>
               </label>
 
@@ -507,11 +708,18 @@ export default function ShipmentsPage() {
                   className='w-full mt-1 px-3 py-2 bg-surface-light border border-border rounded'
                 >
                   <option value=''>-- Chọn shipper --</option>
-                  {(shippersApi.length > 0 ? shippersApi : []).map((s: any) => (
-                    <option key={s._id ?? s.ShipperID} value={s._id ?? s.ShipperID}>
-                      {s.fullName ?? s.FullName}
-                    </option>
-                  ))}
+                  {shippersApi && shippersApi.length > 0 ? (
+                    shippersApi.map((s: any) => {
+                      const displayName = s.fullName || s.profile?.fullName || 'Unknown';
+                      return (
+                        <option key={s._id ?? s.ShipperID} value={s._id ?? s.ShipperID}>
+                          {displayName}
+                        </option>
+                      );
+                    })
+                  ) : (
+                    <option disabled>Không có shipper nào</option>
+                  )}
                 </select>
               </label>
 
@@ -542,49 +750,149 @@ export default function ShipmentsPage() {
             role='button'
             tabIndex={0}
             aria-label='Close modal'
-            onClick={() => setShowCreateModal(false)}
+            onClick={(e) => {
+              // Only close when clicking the overlay itself (not children)
+              if (e.target === e.currentTarget) setShowCreateModal(false);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Escape' || e.key === 'Enter') setShowCreateModal(false);
             }}
           />
-          <div className='relative bg-white border border-border rounded-lg p-6 w-full max-w-2xl'>
+          <div
+            className='relative bg-white border border-border rounded-lg p-6 w-full max-w-2xl z-50'
+            style={{ pointerEvents: 'auto' }}
+          >
             <h2 className='text-xl font-semibold mb-4'>Tạo vận đơn mới</h2>
-            {formError && <div className='text-destructive mb-2'>{formError}</div>}
+            {formError && (
+              <div className='mb-3 p-3 bg-red-50 border border-red-200 rounded text-red-700 text-sm'>
+                ❌ {formError}
+              </div>
+            )}
+            {formSuccess && (
+              <div className='mb-3 p-3 bg-green-50 border border-green-200 rounded text-green-700 text-sm'>
+                ✅ {formSuccess}
+              </div>
+            )}
             <div className='grid grid-cols-1 gap-3'>
               <label className='block'>
-                <div className='text-sm text-foreground-muted'>Đơn hàng</div>
-                <select
-                  value={formOrderId}
-                  onChange={(e) => setFormOrderId(e.target.value)}
-                  className='w-full mt-1 px-3 py-2 bg-surface-light border border-border rounded'
-                >
-                  <option value=''>-- Chọn đơn hàng --</option>
-                  {candidateOrders.map((o) => {
-                    const id = o.OrderID;
-                    return (
-                      <option key={id} value={id}>
-                        {id}
-                      </option>
-                    );
-                  })}
-                </select>
+                <div className='text-sm text-foreground-muted mb-2'>Đơn hàng</div>
+                {formOrderId && (
+                  <div className='mb-2 p-2 bg-green-50 border border-green-200 rounded text-sm text-green-700'>
+                    ✓ Đã chọn: <span className='font-semibold'>{formOrderId}</span>
+                  </div>
+                )}
+                <input
+                  type='search'
+                  placeholder='Tìm kiếm mã đơn hàng...'
+                  value={orderSearchTerm}
+                  onChange={(e) => setOrderSearchTerm(e.target.value)}
+                  className='w-full px-3 py-2 bg-surface-light border border-border rounded mb-2'
+                />
+                {orderSearchTerm && (
+                  <button
+                    type='button'
+                    onClick={() => setOrderSearchTerm('')}
+                    className='mb-2 px-2 py-1 text-xs bg-gray-100 rounded hover:bg-gray-200'
+                  >
+                    Xóa tìm kiếm
+                  </button>
+                )}
+                <div className='border border-border rounded bg-surface-light max-h-48 overflow-y-auto'>
+                  {candidateOrders.length === 0 ? (
+                    <div className='p-3 text-sm text-foreground-muted text-center'>
+                      Không có đơn hàng nào sẵn sàng
+                    </div>
+                  ) : (
+                    candidateOrders
+                      .filter((o) =>
+                        String(o.OrderID).toLowerCase().includes(orderSearchTerm.toLowerCase()),
+                      )
+                      .map((o) => {
+                        const id = o.OrderID;
+                        const isSelected = formOrderId === id;
+                        return (
+                          <button
+                            key={id}
+                            type='button'
+                            onClick={() => setFormOrderId(id)}
+                            className={`w-full text-left px-3 py-2 border-b border-border last:border-b-0 transition-colors ${
+                              isSelected
+                                ? 'bg-pink-100 border-l-4 border-l-pink-600 font-semibold text-pink-900'
+                                : 'hover:bg-surface-light'
+                            }`}
+                          >
+                            <div className='flex items-center justify-between'>
+                              <span>{id}</span>
+                              {isSelected && <span className='text-pink-600 text-lg'>✓</span>}
+                            </div>
+                          </button>
+                        );
+                      })
+                  )}
+                </div>
               </label>
 
-              <label className='block'>
-                <div className='text-sm text-foreground-muted'>Shipper</div>
+              <div className='block'>
+                <label
+                  htmlFor='shipper-select'
+                  className='text-sm text-foreground-muted mb-1 block'
+                >
+                  Shipper
+                </label>
                 <select
-                  value={formShipperId}
-                  onChange={(e) => setFormShipperId(e.target.value)}
-                  className='w-full mt-1 px-3 py-2 bg-surface-light border border-border rounded'
+                  id='shipper-select'
+                  value={formShipperId || ''}
+                  onChange={(e) => {
+                    const selectedValue = String(e.target.value || '').trim();
+                    console.log('🔍 onChange triggered');
+                    console.log('🔍 Selected value from event:', selectedValue);
+                    console.log('🔍 Current formShipperId state:', formShipperId);
+                    console.log('🔍 Available shippers:', shippersApi);
+                    if (selectedValue && selectedValue !== '') {
+                      setFormShipperId(selectedValue);
+                      console.log('✅ formShipperId set to:', selectedValue);
+                    } else {
+                      setFormShipperId('');
+                      console.log('⚠️ formShipperId reset to empty');
+                    }
+                  }}
+                  className='w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 cursor-pointer text-base'
                 >
                   <option value=''>-- Chọn shipper --</option>
-                  {(shippersApi.length > 0 ? shippersApi : []).map((s: any) => (
-                    <option key={s._id ?? s.ShipperID} value={s._id ?? s.ShipperID}>
-                      {s.fullName ?? s.FullName}
-                    </option>
-                  ))}
+                  {shippersApi && shippersApi.length > 0 ? (
+                    shippersApi.map((s: any) => {
+                      const displayName = s.fullName || s.profile?.fullName || 'Unknown';
+                      const shipperId = String(s._id ?? s.ShipperID ?? '').trim();
+
+                      return (
+                        <option key={shipperId} value={shipperId}>
+                          {displayName}
+                        </option>
+                      );
+                    })
+                  ) : (
+                    <>
+                      <option disabled>Không có shipper nào</option>
+                      {console.warn('[ShipmentsView] WARNING: shippersApi is empty or invalid', {
+                        length: shippersApi?.length,
+                        isArray: Array.isArray(shippersApi),
+                        type: typeof shippersApi,
+                      })}
+                    </>
+                  )}
                 </select>
-              </label>
+                {formShipperId && (
+                  <div className='mt-2 p-2 bg-blue-50 border border-blue-200 rounded text-sm text-blue-900'>
+                    ✓ Đã chọn:{' '}
+                    <span className='font-semibold'>
+                      {shippersApi.find((s: any) => {
+                        const sId = String(s._id ?? s.ShipperID ?? '');
+                        return sId === String(formShipperId);
+                      })?.fullName || 'Unknown'}
+                    </span>
+                  </div>
+                )}
+              </div>
 
               <label className='block'>
                 <div className='text-sm text-foreground-muted'>Mã vận đơn (Tracking Number)</div>
@@ -599,17 +907,12 @@ export default function ShipmentsPage() {
 
               <label className='block'>
                 <div className='text-sm text-foreground-muted'>Trạng thái</div>
-                <select
-                  value={formStatus}
-                  onChange={(e) => setFormStatus(e.target.value as ShipmentStatus)}
-                  className='w-full mt-1 px-3 py-2 bg-surface-light border border-border rounded'
-                >
-                  <option value='Pending'>Pending</option>
-                  <option value='Processing'>Processing</option>
-                  <option value='Shipped'>Shipped</option>
-                  <option value='Delivered'>Delivered</option>
-                  <option value='Cancelled'>Cancelled</option>
-                </select>
+                <input
+                  type='text'
+                  value='Processing'
+                  readOnly
+                  className='w-full mt-1 px-3 py-2 bg-gray-100 border border-border rounded text-gray-600 cursor-not-allowed'
+                />
               </label>
 
               <label className='block'>
@@ -623,13 +926,27 @@ export default function ShipmentsPage() {
               </label>
 
               <div className='flex items-center justify-end gap-3 mt-4'>
-                <Button variant='secondary' onClick={() => setShowCreateModal(false)}>
+                <Button
+                  variant='secondary'
+                  onClick={() => {
+                    setShowCreateModal(false);
+                    // Reset form
+                    setFormOrderId('');
+                    setFormShipperId('');
+                    setFormTrackingNumber('');
+                    setFormStatus(ShipmentStatus.PROCESSING);
+                    setFormEstimatedDate('');
+                    setOrderSearchTerm('');
+                    setFormError(null);
+                    setFormSuccess(null);
+                  }}
+                >
                   Hủy
                 </Button>
                 <Button
                   variant='primary'
                   onClick={async () => {
-                    setFormError(null);
+                    // Validation
                     if (!formOrderId) {
                       setFormError('Vui lòng chọn đơn hàng');
                       return;
@@ -638,8 +955,10 @@ export default function ShipmentsPage() {
                       setFormError('Vui lòng chọn shipper');
                       return;
                     }
+
                     if (creating) return;
                     setCreating(true);
+
                     try {
                       const payload: ShipmentCreate = {
                         OrderID: formOrderId,
@@ -650,19 +969,38 @@ export default function ShipmentsPage() {
                           ? `${formEstimatedDate}T00:00:00`
                           : new Date().toISOString(),
                       };
-                      await createShipment(payload);
-                      // refresh data
+
+                      console.log('[ShipmentsView] Creating shipment with payload:', payload);
+                      const result = await createShipment(payload);
+                      console.log('[ShipmentsView] Shipment created successfully:', result);
+
+                      // Hiển thị thông báo thành công
+                      setFormSuccess('Tạo vận đơn thành công!');
+
+                      // Refresh data
                       await fetchAllData();
-                      setShowCreateModal(false);
-                      // reset form
-                      setFormOrderId('');
-                      setFormShipperId('');
-                      setFormTrackingNumber('');
-                      setFormStatus(ShipmentStatus.PENDING);
-                      setFormEstimatedDate('');
-                    } catch (err) {
-                      console.error('Error creating shipment', err);
-                      setFormError('Tạo vận đơn thất bại');
+
+                      // Đợi 1.5 giây để người dùng thấy thông báo thành công
+                      setTimeout(() => {
+                        setShowCreateModal(false);
+                        // Reset form
+                        setFormOrderId('');
+                        setFormShipperId('');
+                        setFormTrackingNumber('');
+                        setFormStatus(ShipmentStatus.PROCESSING);
+                        setFormEstimatedDate('');
+                        setOrderSearchTerm('');
+                        setFormError(null);
+                        setFormSuccess(null);
+                      }, 1500);
+                    } catch (err: any) {
+                      console.error('[ShipmentsView] Error creating shipment:', err);
+                      const errorMessage =
+                        err?.response?.data?.message ||
+                        err?.response?.data?.error ||
+                        err?.message ||
+                        'Tạo vận đơn thất bại. Vui lòng thử lại.';
+                      setFormError(errorMessage);
                     } finally {
                       setCreating(false);
                     }

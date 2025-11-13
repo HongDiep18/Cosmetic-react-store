@@ -3,7 +3,9 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGri
 import Button from '../shared/Button';
 
 export default function ReportsPage() {
-  const [activeView, setActiveView] = useState<'topProducts' | 'revenue'>('topProducts');
+  const [activeView, setActiveView] = useState<'topProducts' | 'revenue' | 'topCustomers'>(
+    'topProducts',
+  );
 
   // ================== SẢN PHẨM BÁN CHẠY ==================
   const [topProducts, setTopProducts] = useState<any[]>([]);
@@ -15,11 +17,8 @@ export default function ReportsPage() {
     try {
       setLoadingProducts(true);
       setErrorProducts('');
-
       let url = 'http://127.0.0.1:8000/api/orders/best-selling-products';
-      if (monthFilter && yearFilter) {
-        url += `?month=${monthFilter}&year=${yearFilter}`;
-      }
+      if (monthFilter && yearFilter) url += `?month=${monthFilter}&year=${yearFilter}`;
 
       const res = await fetch(url);
       if (!res.ok) throw new Error('Lỗi kết nối đến server');
@@ -48,26 +47,21 @@ export default function ReportsPage() {
     try {
       setLoadingRevenue(true);
       setErrorRevenue('');
-
       let url = 'http://127.0.0.1:8000/api/orders/revenue-monthly';
-      if (yearFilter) {
-        url += `?year=${yearFilter}`;
-      }
+      if (yearFilter) url += `?year=${yearFilter}`;
 
       const res = await fetch(url);
       if (!res.ok) throw new Error('Lỗi khi tải dữ liệu doanh thu');
 
       const data = await res.json();
-
       const completeData = Array.from({ length: 12 }, (_, i) => {
         const month = i + 1;
         const existing = data.monthly_revenue?.find((d: any) => Number(d.month) === month);
         return {
-          month: month,
+          month,
           revenue: existing ? Number(existing.revenue) : 0,
         };
       });
-
       setRevenueData(completeData);
     } catch (err: any) {
       console.error('Lỗi khi tải dữ liệu doanh thu:', err);
@@ -78,11 +72,44 @@ export default function ReportsPage() {
   };
 
   useEffect(() => {
-    if (activeView === 'revenue') {
-      fetchMonthlyRevenue(yearRevenue);
-    }
+    if (activeView === 'revenue') fetchMonthlyRevenue(yearRevenue);
   }, [activeView, yearRevenue]);
 
+  // ================== TOP CUSTOMERS (dữ liệu mẫu) ==================
+  const [topCustomers, setTopCustomers] = useState<any[]>([]);
+  const [loadingCustomers, setLoadingCustomers] = useState(false);
+  const [errorCustomers, setErrorCustomers] = useState('');
+
+  const fetchTopCustomers = async () => {
+    try {
+      setLoadingCustomers(true);
+      setErrorCustomers('');
+
+      // Gọi API backend để lấy top customers
+      const response = await fetch('http://127.0.0.1:8000/api/orders/top-customers?limit=10');
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      // Kiểm tra và xử lý dữ liệu từ API
+      if (data.top_customers && Array.isArray(data.top_customers)) {
+        setTopCustomers(data.top_customers);
+      } else {
+        setTopCustomers([]);
+      }
+    } catch (err: any) {
+      console.error('Lỗi khi tải dữ liệu khách hàng:', err);
+      setErrorCustomers('Không thể tải dữ liệu top khách hàng.');
+      setTopCustomers([]);
+    } finally {
+      setLoadingCustomers(false);
+    }
+  };
+
+  // ================== HÀM EXPORT CSV ==================
   const formatCurrency = (value: number) =>
     new Intl.NumberFormat('vi-VN', {
       style: 'currency',
@@ -90,44 +117,38 @@ export default function ReportsPage() {
       maximumFractionDigits: 0,
     }).format(value);
 
-  // ================== HÀM EXPORT CSV ==================
   const exportCSV = (data: any[], headers: string[], filename: string) => {
     if (!data || data.length === 0) return;
-
     const csvRows = [];
-    csvRows.push(headers.join(',')); // header row
-
+    csvRows.push(headers.join(','));
     data.forEach((row, index) => {
       const values = headers.map((h) => {
-        let value;
         switch (h) {
           case 'STT':
-            value = index + 1;
-            break;
+            return index + 1;
           case 'Tên sản phẩm':
-            value = row.product_name ?? '';
-            break;
+            return row.product_name ?? '';
           case 'Số lượng':
-            value = row.total_quantity ?? 0;
-            break;
+            return row.total_quantity ?? 0;
           case 'Tổng doanh thu':
-            value = row.total_revenue ? formatCurrency(row.total_revenue) : 0;
-            break;
+            return row.total_revenue ? formatCurrency(row.total_revenue) : 0;
           case 'Tháng':
-            value = row.month ?? '';
-            break;
+            return row.month ?? '';
           case 'Doanh thu':
-            value = row.revenue ? formatCurrency(row.revenue) : 0;
-            break;
+            return row.revenue ? formatCurrency(row.revenue) : 0;
+          case 'Tên khách hàng':
+            return row.customer_name ?? '';
+          case 'Tổng đơn hàng':
+            return row.total_orders ?? 0;
+          case 'Tổng chi tiêu':
+            return row.total_spent ? formatCurrency(row.total_spent) : 0;
           default:
-            value = row[h] ?? '';
+            return row[h] ?? '';
         }
-        return `"${value}"`;
       });
-      csvRows.push(values.join(','));
+      csvRows.push(values.map((v) => `"${v}"`).join(','));
     });
-
-    const csvContent = '\uFEFF' + csvRows.join('\n'); // BOM UTF-8
+    const csvContent = '\uFEFF' + csvRows.join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     const url = URL.createObjectURL(blob);
@@ -159,20 +180,26 @@ export default function ReportsPage() {
         >
           Thống kê doanh thu
         </Button>
+        <Button
+          variant={activeView === 'topCustomers' ? 'primary' : 'secondary'}
+          onClick={() => {
+            setActiveView('topCustomers');
+            fetchTopCustomers();
+          }}
+        >
+          Khách hàng thân thiết nhất
+        </Button>
       </div>
 
-      {/* ================== VIEW: SẢN PHẨM BÁN CHẠY ================== */}
+      {/* VIEW: SẢN PHẨM BÁN CHẠY */}
       {activeView === 'topProducts' && (
         <div className='mt-6'>
           <h2 className='text-2xl font-semibold text-foreground mb-2'>Sản phẩm bán chạy nhất</h2>
-
-          {/* Bộ lọc tháng/năm và nút export */}
           <div className='flex items-end justify-between gap-4 mt-4'>
             <div>
               <label htmlFor='filter-month' className='block text-sm font-medium text-gray-700'>
                 Chọn tháng/năm
               </label>
-
               <div className='relative w-44 mt-1'>
                 <input
                   type='month'
@@ -203,13 +230,10 @@ export default function ReportsPage() {
                   </button>
                 )}
               </div>
-
               <p className='text-xs text-gray-500 mt-1'>
-                Chọn tháng và năm để xem sản phẩm bán chạy (định dạng: mm/yyyy)
+                Chọn tháng và năm để xem sản phẩm bán chạy (mm/yyyy)
               </p>
             </div>
-
-            {/* Nút export CSV xanh */}
             <button
               onClick={() =>
                 exportCSV(
@@ -223,8 +247,6 @@ export default function ReportsPage() {
               Export CSV
             </button>
           </div>
-
-          {/* Bảng dữ liệu */}
           <div className='overflow-x-auto mt-4'>
             {loadingProducts ? (
               <p>Đang tải dữ liệu...</p>
@@ -258,14 +280,12 @@ export default function ReportsPage() {
         </div>
       )}
 
-      {/* ================== VIEW: DOANH THU ================== */}
+      {/* VIEW: DOANH THU */}
       {activeView === 'revenue' && (
         <div className='mt-6'>
           <h2 className='text-2xl font-semibold text-foreground mb-2'>
             Thống kê doanh thu theo năm
           </h2>
-
-          {/* Bộ lọc năm và nút export */}
           <div className='flex items-end justify-between gap-4 mt-4'>
             <div>
               <label htmlFor='filter-year' className='block text-sm font-medium text-gray-700'>
@@ -280,8 +300,6 @@ export default function ReportsPage() {
                 className='border border-gray-300 rounded px-3 py-1 w-32'
               />
             </div>
-
-            {/* Nút export CSV xanh */}
             <button
               onClick={() =>
                 exportCSV(revenueData, ['Tháng', 'Doanh thu'], `DoanhThu_${yearRevenue}.csv`)
@@ -291,7 +309,6 @@ export default function ReportsPage() {
               Export CSV
             </button>
           </div>
-
           {loadingRevenue ? (
             <p className='mt-4'>Đang tải dữ liệu...</p>
           ) : errorRevenue ? (
@@ -302,10 +319,7 @@ export default function ReportsPage() {
             <div className='w-full h-64 mt-4 bg-transparent'>
               <ResponsiveContainer width='100%' height={500}>
                 <BarChart
-                  data={revenueData.map((item) => ({
-                    ...item,
-                    revenue: Number(item.revenue),
-                  }))}
+                  data={revenueData.map((d) => ({ ...d, revenue: Number(d.revenue) }))}
                   margin={{ top: 20, right: 30, left: 80, bottom: 0 }}
                 >
                   <CartesianGrid strokeDasharray='3 3' stroke='#e0e0e0' />
@@ -336,6 +350,57 @@ export default function ReportsPage() {
                 </BarChart>
               </ResponsiveContainer>
             </div>
+          )}
+        </div>
+      )}
+
+      {/* VIEW: TOP CUSTOMERS */}
+      {activeView === 'topCustomers' && (
+        <div className='mt-6'>
+          <h2 className='text-2xl font-semibold text-foreground mb-2'>
+            Khách hàng thân thiết nhất
+          </h2>
+          <div className='flex justify-end mb-4'>
+            <button
+              onClick={() =>
+                exportCSV(
+                  topCustomers,
+                  ['STT', 'Tên khách hàng', 'Tổng đơn hàng', 'Tổng chi tiêu'],
+                  'KhachHangThanThiet.csv',
+                )
+              }
+              className='bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded'
+            >
+              Export CSV
+            </button>
+          </div>
+          {loadingCustomers ? (
+            <p>Đang tải dữ liệu...</p>
+          ) : errorCustomers ? (
+            <p className='text-red-500'>{errorCustomers}</p>
+          ) : topCustomers.length === 0 ? (
+            <p>Không có dữ liệu khách hàng.</p>
+          ) : (
+            <table className='w-full border border-border rounded-lg bg-surface-light text-left'>
+              <thead className='bg-surface border-b border-border'>
+                <tr>
+                  <th className='px-4 py-2'>STT</th>
+                  <th className='px-4 py-2'>Tên khách hàng</th>
+                  <th className='px-4 py-2'>Tổng đơn hàng</th>
+                  <th className='px-4 py-2'>Tổng chi tiêu</th>
+                </tr>
+              </thead>
+              <tbody>
+                {topCustomers.map((item, index) => (
+                  <tr key={index}>
+                    <td className='px-4 py-2'>{index + 1}</td>
+                    <td className='px-4 py-2'>{item.customer_name}</td>
+                    <td className='px-4 py-2'>{item.total_orders}</td>
+                    <td className='px-4 py-2'>{formatCurrency(item.total_spent)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
         </div>
       )}

@@ -106,7 +106,13 @@ export default function CheckoutPage() {
 
       // 🧹 Xóa giỏ hàng & chuyển hướng
       clearCart();
-      navigate('/profile?tab=orders&success=true');
+      const newOrderId = (order as any)._id || (order as any).id || '';
+      // If we have an order id, redirect to the dedicated order-success page so user sees status
+      if (newOrderId) {
+        navigate(`/order-success/${encodeURIComponent(newOrderId)}`);
+      } else {
+        navigate('/profile?tab=orders&success=true');
+      }
     } catch (err) {
       console.error('❌ Lỗi khi đặt hàng:', err);
       alert('Có lỗi xảy ra khi đặt hàng. Vui lòng thử lại!');

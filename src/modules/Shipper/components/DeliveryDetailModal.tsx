@@ -36,8 +36,70 @@ export default function DeliveryDetailModal({ _deliveryId, onClose }: DeliveryDe
       setError(null);
       try {
         // Use axios client to include authentication headers
-        const data: ApiShipment = await getDeliveryById(_deliveryId);
-        if (mounted) setShipment(data);
+        const raw: any = await getDeliveryById(_deliveryId);
+
+        // Normalize various backend shapes to our ApiShipment shape so the UI can read
+        // Debug: log raw data to see what we're getting
+        console.log('🔍 Raw delivery data from API:', raw);
+
+        const normalized: ApiShipment = {
+          TrackingNumber:
+            raw?.TrackingNumber ||
+            raw?.trackingNumber ||
+            raw?.ShipmentID ||
+            raw?.shipmentId ||
+            raw?.tracking ||
+            raw?.tracking_no ||
+            '',
+          ShipmentStatus:
+            raw?.ShipmentStatus || raw?.status || raw?.shipmentStatus || raw?.OrderStatus || '',
+          OrderID:
+            raw?.OrderID ||
+            raw?.orderID ||
+            raw?.orderId ||
+            raw?.order_id ||
+            raw?.id ||
+            raw?._id ||
+            '',
+          ShippingAddress:
+            raw?.ShippingAddress ||
+            raw?.address ||
+            raw?.shippingAddress ||
+            raw?.deliveryAddress ||
+            '',
+          TotalAmount: raw?.TotalAmount || raw?.totalAmount || raw?.Total || raw?.amount || 0,
+          OrderStatus: raw?.OrderStatus || raw?.orderStatus || raw?.status || '',
+          CustomerName:
+            raw?.CustomerName ||
+            raw?.customerName ||
+            raw?.customer?.fullName ||
+            raw?.customer?.name ||
+            raw?.account?.profile?.fullName ||
+            raw?.profile?.fullName ||
+            raw?.buyerName ||
+            raw?.user?.profile?.fullName ||
+            raw?.user?.fullName ||
+            '',
+          CustomerPhone:
+            raw?.CustomerPhone ||
+            raw?.customerPhone ||
+            raw?.customer?.phone ||
+            raw?.account?.profile?.phone ||
+            raw?.profile?.phone ||
+            raw?.phone ||
+            raw?.user?.profile?.phone ||
+            raw?.user?.phone ||
+            '',
+          Items: raw?.Items || raw?.items || raw?.products || [],
+          Notes: raw?.Notes || raw?.notes || raw?.note || '',
+        };
+
+        // Debug: log normalized data
+        console.log('✅ Normalized delivery data:', normalized);
+        console.log('👤 CustomerName:', normalized.CustomerName);
+        console.log('📞 CustomerPhone:', normalized.CustomerPhone);
+
+        if (mounted) setShipment(normalized);
       } catch (err: any) {
         console.error('Failed to load shipment details:', err);
         const errorMessage =
@@ -87,11 +149,11 @@ export default function DeliveryDetailModal({ _deliveryId, onClose }: DeliveryDe
               <div className='grid grid-cols-2 gap-4'>
                 <div>
                   <p className='text-sm text-gray-500'>Tên khách hàng</p>
-                  <p>{shipment.CustomerName}</p>
+                  <p>{shipment.CustomerName || 'N/A'}</p>
                 </div>
                 <div>
                   <p className='text-sm text-gray-500'>Số điện thoại</p>
-                  <p>{shipment.CustomerPhone}</p>
+                  <p>{shipment.CustomerPhone || 'N/A'}</p>
                 </div>
               </div>
             </section>

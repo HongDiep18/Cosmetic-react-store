@@ -76,18 +76,19 @@ export const completeDelivery = async (id: string) => {
 };
 
 // Map DeliveryStatus enum to order Status string expected by orders API
+// Using the 6 order statuses: Pending, Confirmed, Processing, Shipped, Delivered, Cancelled
 export const mapDeliveryToOrderStatusString = (status: DeliveryStatus): string => {
   switch (status) {
     case DeliveryStatus.DELIVERED:
-      return 'Delivered';
+      return 'Delivered'; // Đã giao
     case DeliveryStatus.IN_TRANSIT:
-      return 'Shipped';
+      return 'Shipped'; // Đã giao cho vận chuyển
     case DeliveryStatus.PENDING:
-      return 'Processing';
+      return 'Processing'; // Đang xử lý
     case DeliveryStatus.FAILED:
-      return 'Failed';
+      return 'Cancelled'; // Đã hủy
     case DeliveryStatus.ACCEPTED:
-      return 'Processing';
+      return 'Processing'; // Đang xử lý
     default:
       return 'Processing';
   }

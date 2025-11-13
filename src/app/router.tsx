@@ -8,6 +8,8 @@ import ProfilePage from '~/modules/Customer/component/Profile';
 import AuthPage from '~/modules/Auth/AuthPage';
 import AuthForm from '../modules/Auth/views/AuthForm';
 import HomeView from '~/modules/Customer/views/HomeView';
+import OrderSuccessView from '~/modules/Customer/views/OrderSuccessView';
+import OrderDetailView from '~/modules/Customer/views/OrderDetailView';
 import RequireAuth from '~/modules/Auth/component/RequireAuth';
 import ForgotPasswordPage from '~/modules/Auth/component/ForgotPasswordPage';
 import ResetPasswordPage from '~/modules/Auth/component/ResetPasswordPage';
@@ -33,6 +35,8 @@ const router = createBrowserRouter([
       { path: '/products/:productId', element: <ProductDetail /> },
       { path: '/cart', element: <CartPage /> },
       { path: '/checkout', element: <CheckoutPage /> },
+      { path: '/order-success/:orderId', element: <OrderSuccessView /> },
+      { path: '/orders/:orderId', element: <OrderDetailView /> },
       {
         path: '/auth',
         element: <AuthPage />,
