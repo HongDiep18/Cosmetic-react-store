@@ -3,6 +3,11 @@ import { DeliveryStatus } from '~/types/shipper';
 
 const BASE_URL = '/api/shippers';
 
+export const getShipperProfile = async () => {
+  const response = await axios.get(`${BASE_URL}/me`);
+  return response.data;
+};
+
 // Get all deliveries from the shipper endpoint
 // API returns array of deliveries directly
 export const getDeliveries = async (): Promise<any[]> => {
