@@ -8,6 +8,7 @@ A full-featured e-commerce web application for cosmetics, built with React + Typ
 
 - [Features](#features)
 - [Screenshots](#screenshots)
+- [Demo Accounts](#demo-accounts)
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
@@ -55,6 +56,32 @@ A full-featured e-commerce web application for cosmetics, built with React + Typ
 Users can view and edit their personal details (full name, phone number, email, address) directly from the profile page.
 
 ![My Account - Personal Information](docs/screenshots/profile-page.png)
+
+### Checkout — Place an Order
+
+Users fill in shipping information, review their order summary (items, subtotal, shipping fee, total), choose a payment method, and place the order.
+
+![Checkout - Place an Order](docs/screenshots/checkout-page.png)
+
+### Admin — Product Management
+
+Admins can view inventory stats (total, available, low stock, out of stock, warehouse value), search and filter products by category and status, and perform actions (view, edit, disable) on each product.
+
+![Admin - Product Management](docs/screenshots/admin-products.png)
+
+---
+
+## Demo Accounts
+
+The system supports three roles. Use the accounts below to log in and explore each portal:
+
+| Role    | Portal              | Email                  | Password     |
+|---------|---------------------|------------------------|--------------|
+| Customer | `/auth`            | user@cosmetic.com      | _(your password)_ |
+| Admin   | `/admin`            | admin@cosmetic.com     | _(your password)_ |
+| Shipper | `/shipper-management` | shipper@cosmetic.com | _(your password)_ |
+
+> These accounts must exist in your database. Ask your backend team for the actual credentials or seed them via the backend setup scripts.
 
 ---
 
