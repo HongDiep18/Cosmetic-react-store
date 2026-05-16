@@ -7,6 +7,7 @@ A full-featured e-commerce web application for cosmetics, built with React + Typ
 ## Table of Contents
 
 - [Features](#features)
+- [Screenshots](#screenshots)
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
@@ -21,6 +22,7 @@ A full-featured e-commerce web application for cosmetics, built with React + Typ
 ## Features
 
 ### Customer
+
 - Browse products with filter by category, brand, and price
 - View detailed product information
 - Add to cart and manage cart items
@@ -29,6 +31,7 @@ A full-featured e-commerce web application for cosmetics, built with React + Typ
 - Personal profile management
 
 ### Admin
+
 - Dashboard with revenue charts, order statistics, and recent orders
 - Manage products (create, edit, delete)
 - Manage orders and track order status
@@ -38,28 +41,39 @@ A full-featured e-commerce web application for cosmetics, built with React + Typ
 - Sales reports
 
 ### Shipper
+
 - View assigned delivery list
 - Update delivery status in real time
 - View delivery history
 
 ---
 
+## Screenshots
+
+### My Account — Personal Information
+
+Users can view and edit their personal details (full name, phone number, email, address) directly from the profile page.
+
+![My Account - Personal Information](docs/screenshots/profile-page.png)
+
+---
+
 ## Tech Stack
 
-| Category | Library / Tool |
-|---|---|
-| Framework | [React 18](https://react.dev/) |
-| Language | [TypeScript 4](https://www.typescriptlang.org/) |
-| Build Tool | [Vite 2](https://vitejs.dev/) |
-| Styling | [Tailwind CSS 3](https://tailwindcss.com/), [Ant Design 5](https://ant.design/) |
-| Routing | [React Router DOM v7](https://reactrouter.com/) |
-| State Management | [Zustand 5](https://zustand-demo.pmnd.rs/) |
-| Data Fetching | [TanStack React Query 5](https://tanstack.com/query) + [Axios](https://axios-http.com/) |
-| Charts | [Recharts 3](https://recharts.org/) |
-| Icons | [Lucide React](https://lucide.dev/), [FontAwesome](https://fontawesome.com/) |
-| Auth | JWT via [jwt-decode](https://github.com/auth0/jwt-decode) |
-| Linting | [ESLint 8](https://eslint.org/) + [Prettier 2](https://prettier.io/) |
-| Git Hooks | [Husky 9](https://typicode.github.io/husky/) + [lint-staged](https://github.com/okonet/lint-staged) |
+| Category         | Library / Tool                                                                                      |
+| ---------------- | --------------------------------------------------------------------------------------------------- |
+| Framework        | [React 18](https://react.dev/)                                                                      |
+| Language         | [TypeScript 4](https://www.typescriptlang.org/)                                                     |
+| Build Tool       | [Vite 2](https://vitejs.dev/)                                                                       |
+| Styling          | [Tailwind CSS 3](https://tailwindcss.com/), [Ant Design 5](https://ant.design/)                     |
+| Routing          | [React Router DOM v7](https://reactrouter.com/)                                                     |
+| State Management | [Zustand 5](https://zustand-demo.pmnd.rs/)                                                          |
+| Data Fetching    | [TanStack React Query 5](https://tanstack.com/query) + [Axios](https://axios-http.com/)             |
+| Charts           | [Recharts 3](https://recharts.org/)                                                                 |
+| Icons            | [Lucide React](https://lucide.dev/), [FontAwesome](https://fontawesome.com/)                        |
+| Auth             | JWT via [jwt-decode](https://github.com/auth0/jwt-decode)                                           |
+| Linting          | [ESLint 8](https://eslint.org/) + [Prettier 2](https://prettier.io/)                                |
+| Git Hooks        | [Husky 9](https://typicode.github.io/husky/) + [lint-staged](https://github.com/okonet/lint-staged) |
 
 ---
 
@@ -149,7 +163,11 @@ npm run dev
 yarn dev
 ```
 
-5. Open your browser at `http://localhost:5173`
+5. Open your browser at the link just run
+
+> **Note:** The frontend fetches all product, order, and user data from the backend API (`http://localhost:8000`).
+> Make sure the backend server is **running before** you open the app — without it, pages will load but all data will be empty or show errors.
+> See [Run the Backend (FastAPI)](#run-the-backend-fastapi) for setup instructions.
 
 ---
 
@@ -161,50 +179,50 @@ Create a `.env` file in the project root:
 VITE_API_BASE_URL=http://localhost:8000
 ```
 
-| Variable | Description | Default |
-|---|---|---|
+| Variable            | Description                  | Default                 |
+| ------------------- | ---------------------------- | ----------------------- |
 | `VITE_API_BASE_URL` | Base URL for the backend API | `http://localhost:8000` |
 
 ---
 
 ## Available Scripts
 
-| Command | Description |
-|---|---|
-| `npm run dev` | Start development server |
-| `npm run build` | Type-check and build for production |
-| `npm run preview` | Preview the production build locally |
-| `npm run lint` | Check for lint errors |
-| `npm run lint:fix` | Auto-fix lint errors |
-| `npm run prettier` | Check code formatting |
-| `npm run prettier:fix` | Auto-fix code formatting |
-| `npm run format` | Fix both lint and formatting |
+| Command                | Description                          |
+| ---------------------- | ------------------------------------ |
+| `npm run dev`          | Start development server             |
+| `npm run build`        | Type-check and build for production  |
+| `npm run preview`      | Preview the production build locally |
+| `npm run lint`         | Check for lint errors                |
+| `npm run lint:fix`     | Auto-fix lint errors                 |
+| `npm run prettier`     | Check code formatting                |
+| `npm run prettier:fix` | Auto-fix code formatting             |
+| `npm run format`       | Fix both lint and formatting         |
 
 ---
 
 ## Routing Overview
 
-| Path | Role | Description |
-|---|---|---|
-| `/` | Customer | Homepage / hero banner |
-| `/products` | Customer | Product listing with filters |
-| `/products/:productId` | Customer | Product detail page |
-| `/cart` | Customer | Shopping cart |
-| `/checkout` | Customer | Checkout & payment |
-| `/auth` | Public | Login / Register |
-| `/auth/forgot-password` | Public | Forgot password |
-| `/auth/reset-password` | Public | Reset password |
-| `/profile` | Customer (auth required) | User profile |
-| `/admin` | Admin | Dashboard overview |
-| `/admin/orders` | Admin | Order management |
-| `/admin/products` | Admin | Product management |
-| `/admin/shipments` | Admin | Shipment tracking |
-| `/admin/accounts` | Admin | User account management |
-| `/admin/reviews` | Admin | Review moderation |
-| `/admin/reports` | Admin | Sales reports |
-| `/shipper-management` | Shipper (auth required) | Delivery list |
-| `/shipper-management/deliveries` | Shipper | Active deliveries |
-| `/shipper-management/history` | Shipper | Delivery history |
+| Path                             | Role                     | Description                  |
+| -------------------------------- | ------------------------ | ---------------------------- |
+| `/`                              | Customer                 | Homepage / hero banner       |
+| `/products`                      | Customer                 | Product listing with filters |
+| `/products/:productId`           | Customer                 | Product detail page          |
+| `/cart`                          | Customer                 | Shopping cart                |
+| `/checkout`                      | Customer                 | Checkout & payment           |
+| `/auth`                          | Public                   | Login / Register             |
+| `/auth/forgot-password`          | Public                   | Forgot password              |
+| `/auth/reset-password`           | Public                   | Reset password               |
+| `/profile`                       | Customer (auth required) | User profile                 |
+| `/admin`                         | Admin                    | Dashboard overview           |
+| `/admin/orders`                  | Admin                    | Order management             |
+| `/admin/products`                | Admin                    | Product management           |
+| `/admin/shipments`               | Admin                    | Shipment tracking            |
+| `/admin/accounts`                | Admin                    | User account management      |
+| `/admin/reviews`                 | Admin                    | Review moderation            |
+| `/admin/reports`                 | Admin                    | Sales reports                |
+| `/shipper-management`            | Shipper (auth required)  | Delivery list                |
+| `/shipper-management/deliveries` | Shipper                  | Active deliveries            |
+| `/shipper-management/history`    | Shipper                  | Delivery history             |
 
 ---
 
@@ -257,10 +275,12 @@ Lightweight portal for delivery personnel.
 The project enforces consistent code style automatically.
 
 **On every commit** (via Husky + lint-staged), all staged `.ts/.tsx` files are:
+
 1. Auto-fixed with ESLint
 2. Formatted with Prettier
 
 **ESLint rules include:**
+
 - `@typescript-eslint` recommended rules
 - `react-hooks` rules (exhaustive deps, rules of hooks)
 - `jsx-a11y` accessibility rules
