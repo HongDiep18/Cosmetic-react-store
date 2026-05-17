@@ -198,6 +198,10 @@ yarn dev
 
 ---
 
+## Backend of project(service)
+You have to clone this project:
+https://github.com/HongDiep18/Cosmetic-api-store.git
+
 ## Environment Variables
 
 Create a `.env` file in the project root:
